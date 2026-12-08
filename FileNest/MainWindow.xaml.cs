@@ -1,24 +1,29 @@
-﻿using System.Text;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+﻿using System.Windows;
+using FileNest.ViewModels;
+using Microsoft.Win32;
 
-namespace FileNest
+namespace FileNest;
+
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    private readonly MainViewModel _viewModel = new();
+
+    public MainWindow()
     {
-        public MainWindow()
+        InitializeComponent();
+        DataContext = _viewModel;
+    }
+
+    private void SelectFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
         {
-            InitializeComponent();
+            Title = "Düzenlemek istediğin klasörü seç"
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            _viewModel.SelectedFolderPath = dialog.FolderName;
         }
     }
 }
