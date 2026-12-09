@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using FileNest.Models;
 using FileNest.Services;
 
 namespace FileNest.ViewModels;
@@ -22,8 +24,9 @@ public class MainViewModel : INotifyPropertyChanged
             if (_selectedFolderPath == value) return;
 
             _selectedFolderPath = value;
-            Files = Array.Empty<FileInfo>();
+            Files = Array.Empty<FilePreviewItem>();
             Status = "";
+
             Notify();
             Notify(nameof(Files));
             Notify(nameof(Status));
@@ -31,9 +34,13 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public IReadOnlyList<FileInfo> Files { get; private set; } = Array.Empty<FileInfo>();
+    public IReadOnlyList<FilePreviewItem> Files { get; private set; }
+        = Array.Empty<FilePreviewItem>();
+
     public string Status { get; private set; } = "";
+
     public bool CanSelectFolder => !_isScanning;
+
     public bool CanScan => !_isScanning && SelectedFolderPath is not null;
 
     public async Task ScanAsync()
@@ -42,8 +49,9 @@ public class MainViewModel : INotifyPropertyChanged
         if (_isScanning || folderPath is null) return;
 
         _isScanning = true;
-        Files = Array.Empty<FileInfo>();
+        Files = Array.Empty<FilePreviewItem>();
         Status = "Dosyalar taranıyor…";
+
         Notify(nameof(Files));
         Notify(nameof(Status));
         Notify(nameof(CanScan));
@@ -51,7 +59,14 @@ public class MainViewModel : INotifyPropertyChanged
 
         try
         {
-            Files = await _scanner.ScanAsync(folderPath);
+            var scannedFiles = await _scanner.ScanAsync(folderPath);
+
+            Files = scannedFiles.Select(file =>
+            {
+                var (category, targetFolder) = FileCategoryService.Classify(file.Name);
+                return new FilePreviewItem(file, category, targetFolder);
+            }).ToList();
+
             Status = $"{Files.Count} dosya bulundu.";
             Notify(nameof(Files));
         }

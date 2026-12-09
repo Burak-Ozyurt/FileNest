@@ -53,11 +53,20 @@
                   CanUserAddRows="False">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Dosya adı"
-                                    Binding="{Binding Name}"
-                                    Width="*"/>
+                        Binding="{Binding Name}"
+                        Width="*"/>
+
                 <DataGridTextColumn Header="Boyut (bayt)"
-                                    Binding="{Binding Length}"
-                                    Width="140"/>
+                        Binding="{Binding Length}"
+                        Width="100"/>
+
+                <DataGridTextColumn Header="Kategori"
+                        Binding="{Binding Category}"
+                        Width="130"/>
+
+                <DataGridTextColumn Header="Hedef yol"
+                        Binding="{Binding TargetPath}"
+                        Width="2*"/>
             </DataGrid.Columns>
         </DataGrid>
 
