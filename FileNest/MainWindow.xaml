@@ -47,31 +47,46 @@
         </Grid>
 
         <DataGrid Grid.Row="2"
-                  ItemsSource="{Binding Files}"
-                  AutoGenerateColumns="False"
-                  IsReadOnly="True"
-                  CanUserAddRows="False">
+          ItemsSource="{Binding Files}"
+          AutoGenerateColumns="False"
+          IsReadOnly="True"
+          CanUserAddRows="False">
             <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Seç" Width="50">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay,
+                                                  UpdateSourceTrigger=PropertyChanged}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="{Binding Name}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
                 <DataGridTextColumn Header="Dosya adı"
-                        Binding="{Binding Name}"
-                        Width="*"/>
-
+                            Binding="{Binding Name}"
+                            Width="*"/>
                 <DataGridTextColumn Header="Boyut (bayt)"
-                        Binding="{Binding Length}"
-                        Width="100"/>
-
+                            Binding="{Binding Length}"
+                            Width="90"/>
                 <DataGridTextColumn Header="Kategori"
-                        Binding="{Binding Category}"
-                        Width="130"/>
-
+                            Binding="{Binding Category}"
+                            Width="110"/>
                 <DataGridTextColumn Header="Hedef yol"
-                        Binding="{Binding TargetPath}"
-                        Width="2*"/>
+                            Binding="{Binding TargetPath}"
+                            Width="2*"/>
+                <DataGridTextColumn Header="Durum"
+                            Binding="{Binding Status}"
+                            Width="90"/>
             </DataGrid.Columns>
         </DataGrid>
 
-        <TextBlock Grid.Row="3"
-                   Text="{Binding Status}"
-                   Margin="0,8,0,0"/>
+        <StackPanel Grid.Row="3" Margin="0,8,0,0">
+            <TextBlock Text="{Binding Status}"/>
+            <TextBlock Text="{Binding SelectionSummary}"
+               Margin="0,4,0,0"
+               FontWeight="SemiBold"/>
+        </StackPanel>
     </Grid>
 </Window>

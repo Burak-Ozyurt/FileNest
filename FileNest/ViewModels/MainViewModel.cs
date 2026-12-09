@@ -24,11 +24,10 @@ public class MainViewModel : INotifyPropertyChanged
             if (_selectedFolderPath == value) return;
 
             _selectedFolderPath = value;
-            Files = Array.Empty<FilePreviewItem>();
+            SetFiles(Array.Empty<FilePreviewItem>());
             Status = "";
 
             Notify();
-            Notify(nameof(Files));
             Notify(nameof(Status));
             Notify(nameof(CanScan));
         }
@@ -43,16 +42,35 @@ public class MainViewModel : INotifyPropertyChanged
 
     public bool CanScan => !_isScanning && SelectedFolderPath is not null;
 
+    public string SelectionSummary
+    {
+        get
+        {
+            int count = 0;
+            long totalBytes = 0;
+
+            foreach (var file in Files)
+            {
+                if (file.IsSelected)
+                {
+                    count++;
+                    totalBytes += file.Length;
+                }
+            }
+
+            return $"{count} dosya seçili, toplam {totalBytes:N0} bayt";
+        }
+    }
+
     public async Task ScanAsync()
     {
         var folderPath = SelectedFolderPath;
         if (_isScanning || folderPath is null) return;
 
         _isScanning = true;
-        Files = Array.Empty<FilePreviewItem>();
+        SetFiles(Array.Empty<FilePreviewItem>());
         Status = "Dosyalar taranıyor…";
 
-        Notify(nameof(Files));
         Notify(nameof(Status));
         Notify(nameof(CanScan));
         Notify(nameof(CanSelectFolder));
@@ -61,14 +79,14 @@ public class MainViewModel : INotifyPropertyChanged
         {
             var scannedFiles = await _scanner.ScanAsync(folderPath);
 
-            Files = scannedFiles.Select(file =>
+            var previewItems = scannedFiles.Select(file =>
             {
                 var (category, targetFolder) = FileCategoryService.Classify(file.Name);
                 return new FilePreviewItem(file, category, targetFolder);
             }).ToList();
 
+            SetFiles(previewItems);
             Status = $"{Files.Count} dosya bulundu.";
-            Notify(nameof(Files));
         }
         catch (UnauthorizedAccessException)
         {
@@ -89,6 +107,28 @@ public class MainViewModel : INotifyPropertyChanged
             Notify(nameof(CanScan));
             Notify(nameof(CanSelectFolder));
         }
+    }
+
+    private void SetFiles(IReadOnlyList<FilePreviewItem> newFiles)
+    {
+        // Yeni taramaya geçerken eski dosyaların seçim değişikliklerini dinlemeyi bırak.
+        foreach (var file in Files)
+            file.PropertyChanged -= OnFilePropertyChanged;
+
+        Files = newFiles;
+
+        foreach (var file in Files)
+            file.PropertyChanged += OnFilePropertyChanged;
+
+        Notify(nameof(Files));
+        Notify(nameof(SelectionSummary));
+    }
+
+    private void OnFilePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Dosya listede kalır; seçim değişince yalnızca seçili sayı ve boyut özeti güncellenir.
+        if (e.PropertyName == nameof(FilePreviewItem.IsSelected))
+            Notify(nameof(SelectionSummary));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
