@@ -210,9 +210,20 @@ public class MainViewModel : INotifyPropertyChanged
                     file.MarkAsFailed("Erişim izni yok.");
                     failedCount++;
                 }
-                catch (IOException ex)
+                // Windows'ta paylaşım ve dosya kilidi hatalarını yönet.
+                catch (IOException ex) when (
+                    (ex.HResult & 0xFFFF) is 32 or 33)
                 {
-                    file.MarkAsFailed(ex.Message);
+                    file.MarkAsFailed(
+                        "Dosya başka bir uygulama tarafından kullanılıyor.");
+
+                    failedCount++;
+                }
+                catch (IOException)
+                {
+                    file.MarkAsFailed(
+                        "Dosya taşınırken bir dosya sistemi hatası oluştu.");
+
                     failedCount++;
                 }
 
