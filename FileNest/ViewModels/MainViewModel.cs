@@ -13,19 +13,25 @@ namespace FileNest.ViewModels;
 public class MainViewModel : INotifyPropertyChanged
 {
     private readonly FileScannerService _scanner = new();
+    private readonly FileMoveService _moveService = new();
+
     private string? _selectedFolderPath;
-    private bool _isScanning;
+    private bool _isBusy;
+    private int _progressValue;
 
     public string? SelectedFolderPath
     {
         get => _selectedFolderPath;
         set
         {
-            if (_selectedFolderPath == value) return;
+            if (_selectedFolderPath == value || IsBusy) return;
 
             _selectedFolderPath = value;
+
+            // Yeni klasör seçildiğinde eski tarama sonuçlarını temizle.
             SetFiles(Array.Empty<FilePreviewItem>());
             Status = "";
+            ProgressValue = 0;
 
             Notify();
             Notify(nameof(Status));
@@ -38,9 +44,46 @@ public class MainViewModel : INotifyPropertyChanged
 
     public string Status { get; private set; } = "";
 
-    public bool CanSelectFolder => !_isScanning;
+    // Tarama ve taşıma işlemlerinin aynı anda başlamasını engeller.
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (_isBusy == value) return;
 
-    public bool CanScan => !_isScanning && SelectedFolderPath is not null;
+            _isBusy = value;
+
+            Notify();
+            Notify(nameof(CanSelectFolder));
+            Notify(nameof(CanScan));
+            Notify(nameof(CanOrganize));
+            Notify(nameof(CanEditSelection));
+        }
+    }
+
+    public bool CanSelectFolder => !IsBusy;
+
+    public bool CanScan =>
+        !IsBusy && SelectedFolderPath is not null;
+
+    public bool CanEditSelection => !IsBusy;
+
+    // En az bir seçili ve henüz taşınmamış dosya olmalı.
+    public bool CanOrganize =>
+        !IsBusy && Files.Any(file => file.IsSelected && !file.IsMoved);
+
+    public int ProgressValue
+    {
+        get => _progressValue;
+        private set
+        {
+            if (_progressValue == value) return;
+
+            _progressValue = value;
+            Notify();
+        }
+    }
 
     public string SelectionSummary
     {
@@ -51,7 +94,7 @@ public class MainViewModel : INotifyPropertyChanged
 
             foreach (var file in Files)
             {
-                if (file.IsSelected)
+                if (file.IsSelected && !file.IsMoved)
                 {
                     count++;
                     totalBytes += file.Length;
@@ -65,15 +108,16 @@ public class MainViewModel : INotifyPropertyChanged
     public async Task ScanAsync()
     {
         var folderPath = SelectedFolderPath;
-        if (_isScanning || folderPath is null) return;
 
-        _isScanning = true;
+        if (IsBusy || folderPath is null) return;
+
+        IsBusy = true;
+        ProgressValue = 0;
+
         SetFiles(Array.Empty<FilePreviewItem>());
-        Status = "Dosyalar taranıyor…";
 
+        Status = "Dosyalar taranıyor...";
         Notify(nameof(Status));
-        Notify(nameof(CanScan));
-        Notify(nameof(CanSelectFolder));
 
         try
         {
@@ -81,11 +125,16 @@ public class MainViewModel : INotifyPropertyChanged
 
             var previewItems = scannedFiles.Select(file =>
             {
-                var (category, targetFolder) = FileCategoryService.Classify(file.Name);
-                return new FilePreviewItem(file, category, targetFolder);
+                var (category, targetFolder) =
+                    FileCategoryService.Classify(file.Name);
+
+                return new FilePreviewItem(
+                    file, category, targetFolder);
+
             }).ToList();
 
             SetFiles(previewItems);
+
             Status = $"{Files.Count} dosya bulundu.";
         }
         catch (UnauthorizedAccessException)
@@ -94,7 +143,7 @@ public class MainViewModel : INotifyPropertyChanged
         }
         catch (DirectoryNotFoundException)
         {
-            Status = "Seçilen klasör bulunamadı. Taşınmış veya silinmiş olabilir.";
+            Status = "Seçilen klasör bulunamadı.";
         }
         catch (IOException ex)
         {
@@ -102,16 +151,93 @@ public class MainViewModel : INotifyPropertyChanged
         }
         finally
         {
-            _isScanning = false;
+            IsBusy = false;
             Notify(nameof(Status));
-            Notify(nameof(CanScan));
-            Notify(nameof(CanSelectFolder));
+        }
+    }
+
+    public async Task OrganizeAsync()
+    {
+        if (!CanOrganize) return;
+
+        // İşlem boyunca aynı dosya listesini kullan.
+        var selectedFiles = Files
+            .Where(file => file.IsSelected && !file.IsMoved)
+            .ToList();
+
+        IsBusy = true;
+        ProgressValue = 0;
+
+        int movedCount = 0;
+        int skippedCount = 0;
+        int failedCount = 0;
+
+        try
+        {
+            for (int i = 0; i < selectedFiles.Count; i++)
+            {
+                var file = selectedFiles[i];
+
+                file.MarkAsMoving();
+
+                Status = $"İşleniyor: {i + 1}/{selectedFiles.Count}";
+
+                Notify(nameof(Status));
+
+                try
+                {
+                    // Dosya işlemini arka planda çalıştır.
+                    string actualTargetPath = await Task.Run(
+                        () => _moveService.MoveFile(file));
+
+                    // Çakışma varsa kullanılan gerçek dosya adını göster.
+                    file.MarkAsMoved(actualTargetPath);
+
+                    movedCount++;
+                }
+                catch (FileNotFoundException)
+                {
+                    file.MarkAsSkipped("Dosya bulunamadı.");
+                    skippedCount++;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    file.MarkAsSkipped("Klasör bulunamadı.");
+                    skippedCount++;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    file.MarkAsFailed("Erişim izni yok.");
+                    failedCount++;
+                }
+                catch (IOException ex)
+                {
+                    file.MarkAsFailed(ex.Message);
+                    failedCount++;
+                }
+
+                // Başarısız ve atlanan dosyalar da işlenmiş sayılır.
+                ProgressValue = (int)(
+                    (i + 1) * 100.0 / selectedFiles.Count);
+            }
+
+            Status = $"{movedCount} dosya taşındı, " +
+                     $"{skippedCount} dosya atlandı, " +
+                     $"{failedCount} dosya taşınamadı.";
+        }
+        finally
+        {
+            // Hata durumunda da arayüzü tekrar kullanılabilir yap.
+            IsBusy = false;
+
+            Notify(nameof(Status));
+            Notify(nameof(SelectionSummary));
         }
     }
 
     private void SetFiles(IReadOnlyList<FilePreviewItem> newFiles)
     {
-        // Yeni taramaya geçerken eski dosyaların seçim değişikliklerini dinlemeyi bırak.
+        // Eski dosyaların seçim değişikliklerini dinlemeyi bırak.
         foreach (var file in Files)
             file.PropertyChanged -= OnFilePropertyChanged;
 
@@ -122,19 +248,27 @@ public class MainViewModel : INotifyPropertyChanged
 
         Notify(nameof(Files));
         Notify(nameof(SelectionSummary));
+        Notify(nameof(CanOrganize));
     }
 
-    private void OnFilePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnFilePropertyChanged(
+        object? sender, PropertyChangedEventArgs e)
     {
-        // Dosya listede kalır; seçim değişince yalnızca seçili sayı ve boyut özeti güncellenir.
-        if (e.PropertyName == nameof(FilePreviewItem.IsSelected))
+        if (e.PropertyName == nameof(FilePreviewItem.IsSelected) ||
+            e.PropertyName == nameof(FilePreviewItem.IsMoved))
+        {
             Notify(nameof(SelectionSummary));
+            Notify(nameof(CanOrganize));
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void Notify([CallerMemberName] string? propertyName = null)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        PropertyChanged?.Invoke(
+            this,
+            new PropertyChangedEventArgs(propertyName)
+        );
     }
 }

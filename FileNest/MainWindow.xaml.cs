@@ -26,8 +26,14 @@ public partial class MainWindow : Window
             _viewModel.SelectedFolderPath = dialog.FolderName;
         }
     }
+
     private async void Scan_Click(object sender, RoutedEventArgs e)
     {
         await _viewModel.ScanAsync();
+    }
+
+    private async void Organize_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.OrganizeAsync();
     }
 }
