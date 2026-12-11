@@ -15,6 +15,7 @@ public class MainViewModel : INotifyPropertyChanged
     private readonly FileScannerService _scanner = new();
     private readonly FileMoveService _moveService = new();
     private readonly OperationLogService _logService = new();
+    private readonly UndoService _undoService = new();
 
     private string? _selectedFolderPath;
     private bool _isBusy;
@@ -37,6 +38,7 @@ public class MainViewModel : INotifyPropertyChanged
             Notify();
             Notify(nameof(Status));
             Notify(nameof(CanScan));
+            Notify(nameof(CanUndo));
         }
     }
 
@@ -73,6 +75,9 @@ public class MainViewModel : INotifyPropertyChanged
     // En az bir seçili ve henüz taşınmamış dosya olmalı.
     public bool CanOrganize =>
         !IsBusy && Files.Any(file => file.IsSelected && !file.IsMoved);
+
+    public bool CanUndo =>
+    !IsBusy && SelectedFolderPath is not null;
 
     public int ProgressValue
     {
@@ -285,6 +290,211 @@ public class MainViewModel : INotifyPropertyChanged
 
             Notify(nameof(SelectionSummary));
             Notify(nameof(CanOrganize));
+            Notify(nameof(CanUndo));
+        }
+    }
+
+    public async Task UndoAsync()
+    {
+        string? folderPath = SelectedFolderPath;
+
+        if (IsBusy || folderPath is null) return;
+
+        IsBusy = true;
+        ProgressValue = 0;
+
+        int undoneCount = 0;
+        int skippedCount = 0;
+        int failedCount = 0;
+
+        var errors = new List<string>();
+
+        try
+        {
+            Status = "İşlem kayıtları okunuyor...";
+            Notify(nameof(Status));
+
+            var records = await _logService.LoadAsync();
+
+            if (records.Count == 0)
+            {
+                Status = "Geri alınabilecek bir işlem kaydı bulunamadı.";
+                return;
+            }
+
+            // Bozuk veya eksik kayıtlarla işlem yapma.
+            if (records.Any(record =>
+                record is null ||
+                record.SessionId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(record.OriginalPath) ||
+                string.IsNullOrWhiteSpace(record.NewPath)))
+            {
+                Status = "İşlem kayıtları eksik veya geçersiz.";
+                return;
+            }
+
+            Guid lastSessionId = records[^1].SessionId;
+
+            // Yalnızca son oturumdaki geri alınmamış kayıtları seç.
+            var recordsToUndo = records
+                .Where(record =>
+                    record.SessionId == lastSessionId &&
+                    record.Status == FileOperationStatus.Moved)
+                .Reverse()
+                .ToList();
+
+            if (recordsToUndo.Count == 0)
+            {
+                Status = "Son düzenleme işlemi zaten geri alınmış.";
+                return;
+            }
+
+            string selectedFolder = Path.TrimEndingDirectorySeparator(
+                Path.GetFullPath(folderPath));
+
+            // Başka bir klasöre ait oturumu yanlışlıkla geri alma.
+            if (recordsToUndo.Any(record =>
+                !string.Equals(
+                    Path.GetDirectoryName(record.OriginalPath),
+                    selectedFolder,
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                Status =
+                    "Son düzenleme işlemi farklı bir klasöre ait. " +
+                    "Lütfen ilgili klasörü seçin.";
+
+                return;
+            }
+
+            for (int i = 0; i < recordsToUndo.Count; i++)
+            {
+                var record = recordsToUndo[i];
+
+                string fileName = Path.GetFileName(
+                    record.OriginalPath);
+
+                Status =
+                    $"Geri alınıyor: {i + 1}/{recordsToUndo.Count}";
+
+                Notify(nameof(Status));
+
+                try
+                {
+                    await Task.Run(() =>
+                        _undoService.UndoFile(record, selectedFolder));
+
+                    undoneCount++;
+
+                    // Her başarılı geri almadan sonra JSON'u güncelle.
+                    try
+                    {
+                        await _logService.SaveAsync(records);
+                    }
+                    catch (Exception ex) when (
+                        ex is IOException or UnauthorizedAccessException)
+                    {
+                        Status =
+                            $"{undoneCount} dosya geri alındı. " +
+                            "İşlem kaydı güncellenemedi. " +
+                            "Geri alma durduruldu.";
+
+                        return;
+                    }
+                }
+                catch (FileNotFoundException)
+                {
+                    skippedCount++;
+
+                    errors.Add(
+                        $"{fileName}: Dosya bulunamadı.");
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    skippedCount++;
+
+                    errors.Add(
+                        $"{fileName}: Klasör bulunamadı.");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    failedCount++;
+
+                    errors.Add(
+                        $"{fileName}: Erişim izni yok.");
+                }
+                catch (IOException ex)
+                    when ((ex.HResult & 0xFFFF) is 32 or 33)
+                {
+                    failedCount++;
+
+                    errors.Add(
+                        $"{fileName}: Dosya başka bir uygulama " +
+                        "tarafından kullanılıyor.");
+                }
+                catch (IOException ex)
+                {
+                    failedCount++;
+
+                    errors.Add($"{fileName}: {ex.Message}");
+                }
+                catch (Exception ex) when (
+                    ex is InvalidDataException or
+                        InvalidOperationException or
+                        ArgumentException or
+                        NotSupportedException)
+                {
+                    failedCount++;
+
+                    errors.Add(
+                        $"{fileName}: Geçersiz işlem kaydı.");
+                }
+
+                ProgressValue =
+                    (i + 1) * 100 / recordsToUndo.Count;
+            }
+
+            Status =
+                $"{undoneCount} dosya geri alındı, " +
+                $"{skippedCount} dosya atlandı, " +
+                $"{failedCount} dosya geri alınamadı.";
+
+            if (errors.Count > 0)
+            {
+                Status += Environment.NewLine +
+                    string.Join(Environment.NewLine, errors);
+            }
+        }
+        catch (InvalidDataException ex)
+        {
+            Status = ex.Message;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Status = "İşlem kayıtlarına erişim izni yok.";
+        }
+        catch (IOException ex)
+        {
+            Status = $"İşlem kayıtları okunamadı. {ex.Message}";
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or NotSupportedException)
+        {
+            Status = "İşlem kayıtlarındaki klasör yolu geçersiz.";
+        }
+        finally
+        {
+            // Eski önizlemenin yanlış bilgi göstermesini engelle.
+            if (undoneCount > 0)
+            {
+                SetFiles(Array.Empty<FilePreviewItem>());
+            }
+
+            IsBusy = false;
+
+            Notify(nameof(Status));
+            Notify(nameof(SelectionSummary));
+            Notify(nameof(CanOrganize));
+            Notify(nameof(CanUndo));
         }
     }
 

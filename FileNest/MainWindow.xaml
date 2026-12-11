@@ -196,14 +196,28 @@
 
             </StackPanel>
 
-            <Button Grid.Column="1"
-                    Content="Düzenle"
-                    Click="Organize_Click"
-                    IsEnabled="{Binding CanOrganize}"
-                    Padding="25,10"
-                    Margin="15,0,0,0"
-                    FontWeight="SemiBold"
-                    FontSize="14"/>
+            <StackPanel Grid.Column="1"
+            Orientation="Horizontal"
+            VerticalAlignment="Center">
+
+                <Button Content="Son İşlemi Geri Al"
+            Click="Undo_Click"
+            IsEnabled="{Binding CanUndo}"
+            Padding="16,8"
+            Margin="0,0,10,0"
+            FontSize="14"
+            FontWeight="SemiBold"
+            MinWidth="150"/>
+
+                <Button Content="Düzenle"
+            Click="Organize_Click"
+            IsEnabled="{Binding CanOrganize}"
+            Padding="16,8"
+            FontSize="14"
+            FontWeight="SemiBold"
+            MinWidth="100"/>
+
+            </StackPanel>
 
         </Grid>
 
