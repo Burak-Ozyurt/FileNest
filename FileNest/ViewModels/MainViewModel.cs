@@ -14,6 +14,7 @@ public class MainViewModel : INotifyPropertyChanged
 {
     private readonly FileScannerService _scanner = new();
     private readonly FileMoveService _moveService = new();
+    private readonly OperationLogService _logService = new();
 
     private string? _selectedFolderPath;
     private bool _isBusy;
@@ -160,10 +161,11 @@ public class MainViewModel : INotifyPropertyChanged
     {
         if (!CanOrganize) return;
 
-        // İşlem boyunca aynı dosya listesini kullan.
         var selectedFiles = Files
             .Where(file => file.IsSelected && !file.IsMoved)
             .ToList();
+
+        if (selectedFiles.Count == 0) return;
 
         IsBusy = true;
         ProgressValue = 0;
@@ -171,6 +173,11 @@ public class MainViewModel : INotifyPropertyChanged
         int movedCount = 0;
         int skippedCount = 0;
         int failedCount = 0;
+
+        // Her düzenleme işlemi için benzersiz bir oturum oluştur.
+        Guid sessionId = Guid.NewGuid();
+
+        var records = new List<FileOperationRecord>();
 
         try
         {
@@ -181,19 +188,56 @@ public class MainViewModel : INotifyPropertyChanged
                 file.MarkAsMoving();
 
                 Status = $"İşleniyor: {i + 1}/{selectedFiles.Count}";
-
                 Notify(nameof(Status));
 
                 try
                 {
-                    // Dosya işlemini arka planda çalıştır.
                     string actualTargetPath = await Task.Run(
                         () => _moveService.MoveFile(file));
 
-                    // Çakışma varsa kullanılan gerçek dosya adını göster.
                     file.MarkAsMoved(actualTargetPath);
-
                     movedCount++;
+
+                    // İsim çakışması sonrası oluşan gerçek yolu kaydet.
+                    string sourceFolder = Path.GetDirectoryName(
+                        file.SourcePath)!;
+
+                    string newFullPath = Path.Combine(
+                        sourceFolder, actualTargetPath);
+
+                    var record = new FileOperationRecord
+                    {
+                        SessionId = sessionId,
+                        OriginalPath = file.SourcePath,
+                        NewPath = newFullPath,
+                        OperationTime = DateTimeOffset.Now,
+                        Status = FileOperationStatus.Moved,
+                        UndoTime = null
+                    };
+
+                    records.Add(record);
+
+                    // Her başarılı taşımadan sonra kayıtları güncelle.
+                    try
+                    {
+                        await _logService.SaveAsync(records);
+                    }
+                    catch (Exception ex) when (
+                        ex is IOException or UnauthorizedAccessException)
+                    {
+                        Status =
+                            $"{movedCount} dosya taşındı. " +
+                            "Son taşımanın işlem kaydı kaydedilemedi. " +
+                            "Geri alma eksik kalabilir. " +
+                            "Düzenleme durduruldu.";
+
+                        Notify(nameof(Status));
+
+                        ProgressValue =
+                            (i + 1) * 100 / selectedFiles.Count;
+
+                        return;
+                    }
                 }
                 catch (FileNotFoundException)
                 {
@@ -210,39 +254,37 @@ public class MainViewModel : INotifyPropertyChanged
                     file.MarkAsFailed("Erişim izni yok.");
                     failedCount++;
                 }
-                // Windows'ta paylaşım ve dosya kilidi hatalarını yönet.
-                catch (IOException ex) when (
-                    (ex.HResult & 0xFFFF) is 32 or 33)
+                catch (IOException ex)
+                    when ((ex.HResult & 0xFFFF) is 32 or 33)
                 {
                     file.MarkAsFailed(
                         "Dosya başka bir uygulama tarafından kullanılıyor.");
 
                     failedCount++;
                 }
-                catch (IOException)
+                catch (IOException ex)
                 {
-                    file.MarkAsFailed(
-                        "Dosya taşınırken bir dosya sistemi hatası oluştu.");
-
+                    file.MarkAsFailed(ex.Message);
                     failedCount++;
                 }
 
-                // Başarısız ve atlanan dosyalar da işlenmiş sayılır.
-                ProgressValue = (int)(
-                    (i + 1) * 100.0 / selectedFiles.Count);
+                ProgressValue =
+                    (i + 1) * 100 / selectedFiles.Count;
             }
 
-            Status = $"{movedCount} dosya taşındı, " +
-                     $"{skippedCount} dosya atlandı, " +
-                     $"{failedCount} dosya taşınamadı.";
+            Status =
+                $"{movedCount} dosya taşındı, " +
+                $"{skippedCount} dosya atlandı, " +
+                $"{failedCount} dosya taşınamadı.";
+
+            Notify(nameof(Status));
         }
         finally
         {
-            // Hata durumunda da arayüzü tekrar kullanılabilir yap.
             IsBusy = false;
 
-            Notify(nameof(Status));
             Notify(nameof(SelectionSummary));
+            Notify(nameof(CanOrganize));
         }
     }
 
