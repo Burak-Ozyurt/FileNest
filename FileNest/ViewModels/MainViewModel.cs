@@ -351,17 +351,12 @@ public class MainViewModel : INotifyPropertyChanged
                 try
                 {
                     string actualTargetPath = await Task.Run(
-                        () => _moveService.MoveFile(file));
+                        () => _moveService.MoveFile(file, SelectedMode));
 
                     movedCount++;
 
-                    // İsim çakışması sonrası oluşan gerçek yolu kaydet.
-                    string sourceFolder = Path.GetDirectoryName(
-                        file.SourcePath)!;
-
-                    string newFullPath = Path.Combine(
-                        sourceFolder,
-                        actualTargetPath);
+                    // Taşıma servisinden dönen gerçek tam yolu kullan.
+                    string newFullPath = actualTargetPath;
 
                     file.MarkAsMoved(newFullPath);
 

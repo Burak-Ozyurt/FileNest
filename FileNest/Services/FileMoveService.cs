@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using FileNest.Models;
 
@@ -6,7 +7,11 @@ namespace FileNest.Services;
 
 public class FileMoveService
 {
-    public string MoveFile(FilePreviewItem file)
+    private readonly DestinationService _destinationService = new();
+
+    public string MoveFile(
+        FilePreviewItem file,
+        OrganizationMode mode)
     {
         string sourcePath = file.SourcePath;
 
@@ -18,19 +23,54 @@ public class FileMoveService
                            FileAttributes.System |
                            FileAttributes.ReparsePoint)) != 0)
         {
-            throw new IOException("Dosya türü taşıma için uygun değil.");
+            throw new IOException(
+                "Dosya türü taşıma için uygun değil.");
         }
 
         string sourceFolder = Path.GetDirectoryName(sourcePath)
             ?? throw new IOException("Kaynak klasör bulunamadı.");
 
-        var (_, targetFolder) = FileCategoryService.Classify(file.Name);
+        // Seçilen düzenleme moduna göre hedef klasörü belirle.
+        string destinationFolder =
+            _destinationService.GetDestinationFolder(
+                sourceFolder,
+                file.Name,
+                mode);
 
-        string destinationFolder = CreateTargetFolder(
-            sourceFolder, targetFolder);
+        destinationFolder = Path.GetFullPath(destinationFolder);
 
-        string fileName = Path.GetFileNameWithoutExtension(file.Name);
-        string extension = Path.GetExtension(file.Name);
+        string plannedPath = Path.Combine(
+            destinationFolder,
+            file.Name);
+
+        // Önizleme sonrasında hedef değişmişse yanlış konuma taşıma.
+        if (!string.Equals(
+                plannedPath,
+                Path.GetFullPath(file.TargetPath),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException(
+                "Hedef konum değişti. Lütfen yeniden tarayın.");
+        }
+
+        // Zaten hedefte bulunan dosyayı yeniden taşıma.
+        if (string.Equals(
+                Path.GetFullPath(sourcePath),
+                plannedPath,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException(
+                "Dosya zaten hedef konumda.");
+        }
+
+        // Hedef klasör yalnızca taşıma sırasında oluşturulur.
+        CreateTargetFolder(destinationFolder);
+
+        string fileName =
+            Path.GetFileNameWithoutExtension(file.Name);
+
+        string extension =
+            Path.GetExtension(file.Name);
 
         int counter = 0;
 
@@ -41,7 +81,8 @@ public class FileMoveService
                 : $"{fileName} ({counter}){extension}";
 
             string destinationPath = Path.Combine(
-                destinationFolder, newFileName);
+                destinationFolder,
+                newFileName);
 
             // Aynı isimde bir dosya veya klasör varsa yeni isim dene.
             if (File.Exists(destinationPath) ||
@@ -53,11 +94,14 @@ public class FileMoveService
 
             try
             {
-                // Kontrolden sonra başka bir dosya oluşsa bile üzerine yazma.
-                File.Move(sourcePath, destinationPath, overwrite: false);
+                // Mevcut dosyaların üzerine yazılmasını engelle.
+                File.Move(
+                    sourcePath,
+                    destinationPath,
+                    overwrite: false);
 
-                return Path.GetRelativePath(
-                    sourceFolder, destinationPath);
+                // Gerçek hedefin tam yolunu döndür.
+                return destinationPath;
             }
             catch (IOException ex) when (
                 (ex.HResult & 0xFFFF) is 80 or 183)
@@ -68,26 +112,38 @@ public class FileMoveService
         }
     }
 
-    private static string CreateTargetFolder(
-        string sourceFolder, string targetFolder)
+    private static void CreateTargetFolder(
+        string destinationFolder)
     {
-        string currentFolder = sourceFolder;
+        var folders = new Stack<DirectoryInfo>();
 
-        foreach (string folder in targetFolder.Split(
-                     Path.DirectorySeparatorChar))
+        DirectoryInfo? currentFolder =
+            new DirectoryInfo(destinationFolder);
+
+        // Klasörleri kökten hedefe doğru kontrol etmek için sırala.
+        while (currentFolder is not null)
         {
-            currentFolder = Path.Combine(currentFolder, folder);
-
-            var directory = Directory.CreateDirectory(currentFolder);
-
-            // Bağlantılı klasörlerin farklı bir konuma yönlendirmesini önle.
-            if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                throw new IOException(
-                    "Hedef klasör bir dosya sistemi bağlantısı.");
-            }
+            folders.Push(currentFolder);
+            currentFolder = currentFolder.Parent;
         }
 
-        return currentFolder;
+        while (folders.Count > 0)
+        {
+            DirectoryInfo folder = folders.Pop();
+
+            if (!folder.Exists)
+            {
+                folder.Create();
+                folder.Refresh();
+            }
+
+            // Bağlantılı klasörlerin farklı konumlara
+            // yönlendirmesini engelle.
+            if ((folder.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new IOException(
+                    "Hedef konum bir dosya sistemi bağlantısı içeriyor.");
+            }
+        }
     }
 }
