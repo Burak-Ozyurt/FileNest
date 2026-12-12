@@ -16,6 +16,7 @@ public class MainViewModel : INotifyPropertyChanged
     private readonly FileMoveService _moveService = new();
     private readonly OperationLogService _logService = new();
     private readonly UndoService _undoService = new();
+    private readonly DestinationService _destinationService = new();
 
     private string? _selectedFolderPath;
     private bool _isBusy;
@@ -32,6 +33,7 @@ public class MainViewModel : INotifyPropertyChanged
 
             // Yeni klasör seçildiğinde eski tarama sonuçlarını temizle.
             SetFiles(Array.Empty<FilePreviewItem>());
+
             Status = "";
             ProgressValue = 0;
 
@@ -47,7 +49,7 @@ public class MainViewModel : INotifyPropertyChanged
 
     public string Status { get; private set; } = "";
 
-    // Tarama ve taşıma işlemlerinin aynı anda başlamasını engeller.
+    // Aynı anda birden fazla işlem başlatılmasını engeller.
     public bool IsBusy
     {
         get => _isBusy;
@@ -62,6 +64,8 @@ public class MainViewModel : INotifyPropertyChanged
             Notify(nameof(CanScan));
             Notify(nameof(CanOrganize));
             Notify(nameof(CanEditSelection));
+            Notify(nameof(CanChangeMode));
+            Notify(nameof(CanUndo));
         }
     }
 
@@ -72,12 +76,27 @@ public class MainViewModel : INotifyPropertyChanged
 
     public bool CanEditSelection => !IsBusy;
 
-    // En az bir seçili ve henüz taşınmamış dosya olmalı.
-    public bool CanOrganize =>
-        !IsBusy && Files.Any(file => file.IsSelected && !file.IsMoved);
+    public bool CanChangeMode => !IsBusy;
 
     public bool CanUndo =>
-    !IsBusy && SelectedFolderPath is not null;
+        !IsBusy && SelectedFolderPath is not null;
+
+    // Varsayılan düzenleme modu.
+    public OrganizationMode SelectedMode { get; private set; }
+        = OrganizationMode.SelectedFolder;
+
+    public bool IsSelectedFolderMode =>
+        SelectedMode == OrganizationMode.SelectedFolder;
+
+    public bool IsWindowsFoldersMode =>
+        SelectedMode == OrganizationMode.WindowsFolders;
+
+    // Windows modunda taşıma entegrasyonu tamamlanana kadar
+    // yalnızca önizleme yapılmasına izin ver.
+    public bool CanOrganize =>
+        !IsBusy &&
+        IsSelectedFolderMode &&
+        Files.Any(file => file.IsSelected && file.CanSelect);
 
     public int ProgressValue
     {
@@ -91,6 +110,7 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    // Seçilen dosyaların sayısını ve toplam boyutunu hesaplar.
     public string SelectionSummary
     {
         get
@@ -100,7 +120,7 @@ public class MainViewModel : INotifyPropertyChanged
 
             foreach (var file in Files)
             {
-                if (file.IsSelected && !file.IsMoved)
+                if (file.IsSelected && file.CanSelect)
                 {
                     count++;
                     totalBytes += file.Length;
@@ -108,6 +128,117 @@ public class MainViewModel : INotifyPropertyChanged
             }
 
             return $"{count} dosya seçili, toplam {totalBytes:N0} bayt";
+        }
+    }
+
+    // Aynı hedef klasörün tekrar tekrar hesaplanmasını engeller.
+    private string[] ResolveFolders(
+        string sourceFolder,
+        string[] names,
+        OrganizationMode mode)
+    {
+        var cache = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase);
+
+        var folders = new string[names.Length];
+
+        for (int i = 0; i < names.Length; i++)
+        {
+            var (_, relativeFolder) =
+                FileCategoryService.Classify(names[i]);
+
+            if (!cache.TryGetValue(relativeFolder, out var destination))
+            {
+                destination = _destinationService.GetDestinationFolder(
+                    sourceFolder,
+                    names[i],
+                    mode);
+
+                cache.Add(relativeFolder, destination);
+            }
+
+            folders[i] = destination;
+        }
+
+        return folders;
+    }
+
+    private string PreviewSummary()
+    {
+        string summary = $"{Files.Count} dosya bulundu.";
+
+        return IsWindowsFoldersMode
+            ? $"{summary} Windows klasörleri için yalnızca önizleme etkin."
+            : summary;
+    }
+
+    // Düzenleme modu değiştiğinde yeniden tarama yapmadan
+    // dosyaların hedef konumlarını günceller.
+    public async Task ChangeModeAsync(OrganizationMode mode)
+    {
+        if (IsBusy || mode == SelectedMode) return;
+
+        string? folder = SelectedFolderPath;
+
+        IsBusy = true;
+
+        try
+        {
+            if (folder is not null && Files.Count > 0)
+            {
+                // Başarıyla taşınmış dosyaların bilgilerini koru.
+                var items = Files
+                    .Where(file => !file.IsMoved)
+                    .ToArray();
+
+                var names = items
+                    .Select(file => file.Name)
+                    .ToArray();
+
+                // Önce bütün hedefleri hesapla.
+                // Hesaplama başarısız olursa mevcut önizlemeyi koru.
+                var folders = await Task.Run(
+                    () => ResolveFolders(folder, names, mode));
+
+                // Mevcut nesneleri güncelleyerek seçimleri koru.
+                for (int i = 0; i < items.Length; i++)
+                {
+                    items[i].UpdateDestination(folders[i]);
+                }
+            }
+
+            SelectedMode = mode;
+
+            if (Files.Count > 0)
+            {
+                ProgressValue = 0;
+                Status = PreviewSummary();
+            }
+            else
+            {
+                Status = IsWindowsFoldersMode
+                    ? "Windows klasörleri için yalnızca önizleme etkin."
+                    : "";
+            }
+        }
+        catch (Exception ex) when (
+            ex is IOException or
+                UnauthorizedAccessException or
+                InvalidOperationException or
+                ArgumentException or
+                NotSupportedException)
+        {
+            Status = $"Hedef klasör belirlenemedi. {ex.Message}";
+        }
+        finally
+        {
+            Notify(nameof(SelectedMode));
+            Notify(nameof(IsSelectedFolderMode));
+            Notify(nameof(IsWindowsFoldersMode));
+            Notify(nameof(SelectionSummary));
+            Notify(nameof(Status));
+
+            IsBusy = false;
         }
     }
 
@@ -129,31 +260,53 @@ public class MainViewModel : INotifyPropertyChanged
         {
             var scannedFiles = await _scanner.ScanAsync(folderPath);
 
-            var previewItems = scannedFiles.Select(file =>
+            var mode = SelectedMode;
+
+            var previewItems = await Task.Run(() =>
             {
-                var (category, targetFolder) =
-                    FileCategoryService.Classify(file.Name);
+                var files = scannedFiles.ToArray();
 
-                return new FilePreviewItem(
-                    file, category, targetFolder);
+                var names = files
+                    .Select(file => file.Name)
+                    .ToArray();
 
-            }).ToList();
+                var folders = ResolveFolders(
+                    folderPath,
+                    names,
+                    mode);
+
+                return files.Select((file, index) =>
+                {
+                    var (category, _) =
+                        FileCategoryService.Classify(file.Name);
+
+                    return new FilePreviewItem(
+                        file,
+                        category,
+                        folders[index]);
+
+                }).ToList();
+            });
 
             SetFiles(previewItems);
 
-            Status = $"{Files.Count} dosya bulundu.";
+            Status = PreviewSummary();
         }
         catch (UnauthorizedAccessException)
         {
-            Status = "Bu klasörü okumak için erişim iznin yok.";
+            Status = "Kaynak veya hedef klasöre erişim iznin yok.";
         }
         catch (DirectoryNotFoundException)
         {
-            Status = "Seçilen klasör bulunamadı.";
+            Status = "Kaynak veya hedef klasör bulunamadı.";
         }
-        catch (IOException ex)
+        catch (Exception ex) when (
+            ex is IOException or
+                InvalidOperationException or
+                ArgumentException or
+                NotSupportedException)
         {
-            Status = $"Klasör okunamadı. {ex.Message}";
+            Status = $"Önizleme hazırlanamadı. {ex.Message}";
         }
         finally
         {
@@ -167,7 +320,7 @@ public class MainViewModel : INotifyPropertyChanged
         if (!CanOrganize) return;
 
         var selectedFiles = Files
-            .Where(file => file.IsSelected && !file.IsMoved)
+            .Where(file => file.IsSelected && file.CanSelect)
             .ToList();
 
         if (selectedFiles.Count == 0) return;
@@ -200,7 +353,6 @@ public class MainViewModel : INotifyPropertyChanged
                     string actualTargetPath = await Task.Run(
                         () => _moveService.MoveFile(file));
 
-                    file.MarkAsMoved(actualTargetPath);
                     movedCount++;
 
                     // İsim çakışması sonrası oluşan gerçek yolu kaydet.
@@ -208,7 +360,10 @@ public class MainViewModel : INotifyPropertyChanged
                         file.SourcePath)!;
 
                     string newFullPath = Path.Combine(
-                        sourceFolder, actualTargetPath);
+                        sourceFolder,
+                        actualTargetPath);
+
+                    file.MarkAsMoved(newFullPath);
 
                     var record = new FileOperationRecord
                     {
@@ -502,12 +657,16 @@ public class MainViewModel : INotifyPropertyChanged
     {
         // Eski dosyaların seçim değişikliklerini dinlemeyi bırak.
         foreach (var file in Files)
+        {
             file.PropertyChanged -= OnFilePropertyChanged;
+        }
 
         Files = newFiles;
 
         foreach (var file in Files)
+        {
             file.PropertyChanged += OnFilePropertyChanged;
+        }
 
         Notify(nameof(Files));
         Notify(nameof(SelectionSummary));
@@ -515,10 +674,12 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private void OnFilePropertyChanged(
-        object? sender, PropertyChangedEventArgs e)
+        object? sender,
+        PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(FilePreviewItem.IsSelected) ||
-            e.PropertyName == nameof(FilePreviewItem.IsMoved))
+            e.PropertyName == nameof(FilePreviewItem.IsMoved) ||
+            e.PropertyName == nameof(FilePreviewItem.IsAlreadyAtDestination))
         {
             Notify(nameof(SelectionSummary));
             Notify(nameof(CanOrganize));
@@ -527,7 +688,8 @@ public class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void Notify([CallerMemberName] string? propertyName = null)
+    private void Notify(
+        [CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(
             this,

@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 
@@ -8,6 +9,7 @@ public class FilePreviewItem : INotifyPropertyChanged
 {
     private bool _isSelected = true;
     private bool _isMoved;
+    private bool _isAlreadyAtDestination;
     private string _targetPath;
     private string? _operationStatus;
 
@@ -16,20 +18,27 @@ public class FilePreviewItem : INotifyPropertyChanged
     public string SourcePath { get; }
     public string Category { get; }
 
-    public FilePreviewItem(FileInfo file, string category, string targetFolder)
+    public FilePreviewItem(
+        FileInfo file,
+        string category,
+        string targetFolder)
     {
         Name = file.Name;
         Length = file.Length;
         SourcePath = file.FullName;
         Category = category;
+
         _targetPath = Path.Combine(targetFolder, file.Name);
+
+        _isAlreadyAtDestination = IsSamePath(
+            SourcePath, _targetPath);
     }
 
-    // İsim çakışması durumunda gerçek hedef yolu güncelleyebilmek için.
+    // Düzenleme modu veya gerçek hedef değiştiğinde güncellenir.
     public string TargetPath
     {
         get => _targetPath;
-        set
+        private set
         {
             if (_targetPath == value) return;
 
@@ -40,10 +49,10 @@ public class FilePreviewItem : INotifyPropertyChanged
 
     public bool IsSelected
     {
-        get => _isSelected;
+        get => _isSelected && CanSelect;
         set
         {
-            if (_isSelected == value || IsMoved) return;
+            if (!CanSelect || _isSelected == value) return;
 
             _isSelected = value;
 
@@ -64,13 +73,66 @@ public class FilePreviewItem : INotifyPropertyChanged
 
             Notify();
             Notify(nameof(CanSelect));
+            Notify(nameof(IsSelected));
         }
     }
 
-    public bool CanSelect => !IsMoved;
+    // Dosyanın zaten hedef konumda olup olmadığını belirtir.
+    public bool IsAlreadyAtDestination
+    {
+        get => _isAlreadyAtDestination;
+        private set
+        {
+            if (_isAlreadyAtDestination == value) return;
+
+            _isAlreadyAtDestination = value;
+
+            Notify();
+            Notify(nameof(CanSelect));
+            Notify(nameof(IsSelected));
+            Notify(nameof(Status));
+        }
+    }
+
+    public bool CanSelect =>
+        !IsMoved && !IsAlreadyAtDestination;
 
     public string Status =>
-        _operationStatus ?? (IsSelected ? "Hazır" : "Seçilmedi");
+        _operationStatus ??
+        (IsAlreadyAtDestination
+            ? "Zaten hedefte"
+            : IsSelected ? "Hazır" : "Seçilmedi");
+
+    // Mod değiştiğinde dosyayı taşımadan önizlemeyi günceller.
+    public void UpdateDestination(string targetFolder)
+    {
+        if (IsMoved) return;
+
+        TargetPath = Path.Combine(targetFolder, Name);
+
+        IsAlreadyAtDestination = IsSamePath(
+            SourcePath, TargetPath);
+
+        // Önceki moda ait hata veya atlama mesajını temizle.
+        _operationStatus = null;
+
+        Notify(nameof(Status));
+    }
+
+    // Windows dosya yollarını büyük/küçük harf farkını
+    // dikkate almadan karşılaştırır.
+    private static bool IsSamePath(
+        string sourcePath,
+        string targetPath)
+    {
+        if (!Path.IsPathFullyQualified(targetPath))
+            return false;
+
+        return string.Equals(
+            Path.GetFullPath(sourcePath),
+            Path.GetFullPath(targetPath),
+            StringComparison.OrdinalIgnoreCase);
+    }
 
     public void MarkAsMoving()
     {
@@ -80,6 +142,7 @@ public class FilePreviewItem : INotifyPropertyChanged
     public void MarkAsMoved(string actualTargetPath)
     {
         TargetPath = actualTargetPath;
+
         IsSelected = false;
         IsMoved = true;
 
@@ -104,7 +167,8 @@ public class FilePreviewItem : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void Notify([CallerMemberName] string? propertyName = null)
+    private void Notify(
+        [CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(
             this,

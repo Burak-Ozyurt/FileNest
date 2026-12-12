@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using FileNest.Models;
 using FileNest.ViewModels;
 using Microsoft.Win32;
 
@@ -11,10 +12,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
         DataContext = _viewModel;
     }
 
-    private void SelectFolder_Click(object sender, RoutedEventArgs e)
+    private void SelectFolder_Click(
+        object sender,
+        RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog
         {
@@ -27,19 +31,41 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void Scan_Click(object sender, RoutedEventArgs e)
+    private async void Scan_Click(
+        object sender,
+        RoutedEventArgs e)
     {
         await _viewModel.ScanAsync();
     }
 
-    private async void Organize_Click(object sender, RoutedEventArgs e)
+    // Seçilen klasör içerisinde düzenleme moduna geç.
+    private async void SelectedFolderMode_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        await _viewModel.ChangeModeAsync(
+            OrganizationMode.SelectedFolder);
+    }
+
+    // Windows'un kişisel klasörlerine düzenleme moduna geç.
+    private async void WindowsFoldersMode_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        await _viewModel.ChangeModeAsync(
+            OrganizationMode.WindowsFolders);
+    }
+
+    private async void Organize_Click(
+        object sender,
+        RoutedEventArgs e)
     {
         await _viewModel.OrganizeAsync();
     }
 
     private async void Undo_Click(
-    object sender,
-    RoutedEventArgs e)
+        object sender,
+        RoutedEventArgs e)
     {
         if (!_viewModel.CanUndo) return;
 
