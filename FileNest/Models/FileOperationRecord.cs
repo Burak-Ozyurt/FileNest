@@ -13,6 +13,11 @@ public class FileOperationRecord
     // Aynı düzenleme işlemindeki dosyaları gruplandırır.
     public required Guid SessionId { get; init; }
 
+    // Eski JSON kayıtlarıyla uyumluluğu korumak için
+    // varsayılan olarak seçilen klasör modunu kullan.
+    public OrganizationMode OrganizationMode { get; init; }
+        = OrganizationMode.SelectedFolder;
+
     // Dosyanın taşınmadan önceki tam yolu.
     public required string OriginalPath { get; init; }
 

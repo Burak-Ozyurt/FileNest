@@ -6,6 +6,8 @@ namespace FileNest.Services;
 
 public class UndoService
 {
+    private readonly DestinationService _destinationService = new();
+
     public void UndoFile(
         FileOperationRecord record,
         string confirmedFolder)
@@ -19,8 +21,8 @@ public class UndoService
         // JSON içerisindeki dosya yollarını doğrula.
         ValidatePaths(record, confirmedFolder);
 
-        string currentPath = record.NewPath;
-        string originalPath = record.OriginalPath;
+        string currentPath = Path.GetFullPath(record.NewPath);
+        string originalPath = Path.GetFullPath(record.OriginalPath);
 
         // Dosyanın mevcut durumunu kontrol et.
         FileAttributes attributes = File.GetAttributes(currentPath);
@@ -37,7 +39,14 @@ public class UndoService
                 "Bağlantı türündeki dosyalar geri alınamaz.");
         }
 
-        // Eski konumdaki dosya veya klasörleri koru.
+        if ((attributes & (FileAttributes.Hidden |
+                           FileAttributes.System)) != 0)
+        {
+            throw new IOException(
+                "Gizli veya sistem dosyaları geri alınamaz.");
+        }
+
+        // Eski konumdaki dosya ve klasörleri koru.
         if (File.Exists(originalPath) ||
             Directory.Exists(originalPath))
         {
@@ -45,15 +54,15 @@ public class UndoService
                 "Eski konumda aynı isimli bir dosya veya klasör var.");
         }
 
-        // Kontrolden sonra başka bir dosya oluşsa bile üzerine yazma.
+        // Kontrolden sonra yeni bir dosya oluşsa bile üzerine yazma.
         File.Move(currentPath, originalPath, overwrite: false);
 
-        // Başarılı taşımanın ardından kayıt durumunu güncelle.
+        // Başarılı geri alma sonrasında kayıt durumunu güncelle.
         record.Status = FileOperationStatus.Undone;
         record.UndoTime = DateTimeOffset.Now;
     }
 
-    private static void ValidatePaths(
+    private void ValidatePaths(
         FileOperationRecord record,
         string confirmedFolder)
     {
@@ -68,11 +77,21 @@ public class UndoService
                 "İşlem kaydındaki dosya yolları geçersiz.");
         }
 
+        // Geçersiz düzenleme modu içeren kayıtları reddet.
+        if (!Enum.IsDefined(record.OrganizationMode))
+        {
+            throw new InvalidDataException(
+                "İşlem kaydındaki düzenleme modu geçersiz.");
+        }
+
         string rootFolder = Path.TrimEndingDirectorySeparator(
             Path.GetFullPath(confirmedFolder));
 
-        string originalPath = Path.GetFullPath(record.OriginalPath);
-        string currentPath = Path.GetFullPath(record.NewPath);
+        string originalPath =
+            Path.GetFullPath(record.OriginalPath);
+
+        string currentPath =
+            Path.GetFullPath(record.NewPath);
 
         string? originalFolder =
             Path.GetDirectoryName(originalPath);
@@ -87,18 +106,31 @@ public class UndoService
                 "Dosyanın eski konumu onaylanan klasörle eşleşmiyor.");
         }
 
-        string originalName = Path.GetFileName(originalPath);
+        string originalName =
+            Path.GetFileName(originalPath);
 
-        var (_, targetFolder) =
-            FileCategoryService.Classify(originalName);
+        string currentName =
+            Path.GetFileName(currentPath);
 
+        if (string.IsNullOrWhiteSpace(originalName) ||
+            string.IsNullOrWhiteSpace(currentName))
+        {
+            throw new InvalidDataException(
+                "İşlem kaydındaki dosya adı geçersiz.");
+        }
+
+        // Taşıma sırasında kullanılan düzenleme moduna göre
+        // dosyanın bulunması gereken klasörü yeniden hesapla.
         string expectedFolder = Path.GetFullPath(
-            Path.Combine(rootFolder, targetFolder));
+            _destinationService.GetDestinationFolder(
+                rootFolder,
+                originalName,
+                record.OrganizationMode));
 
         string? currentFolder =
             Path.GetDirectoryName(currentPath);
 
-        // Kayıttaki hedef klasör dosyanın kategorisiyle eşleşmeli.
+        // JSON kaydındaki hedef beklenen klasörle eşleşmeli.
         if (!string.Equals(
                 currentFolder,
                 expectedFolder,
@@ -108,21 +140,44 @@ public class UndoService
                 "Dosyanın mevcut konumu beklenen klasörle eşleşmiyor.");
         }
 
-        string currentName = Path.GetFileName(currentPath);
+        // Aynı konumlar arasında geri alma yapılmasını engelle.
+        if (string.Equals(
+                originalPath,
+                currentPath,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException(
+                "Kaynak ve hedef konumları aynı.");
+        }
 
+        // İsim çakışması sonucu oluşturulan adları doğrula.
         if (!IsValidFileName(originalName, currentName))
         {
             throw new InvalidDataException(
                 "İşlem kaydındaki dosya isimleri eşleşmiyor.");
         }
 
-        // Bağlantı üzerinden başka klasörlere yönlendirmeyi engelle.
-        DirectoryInfo? directory = new DirectoryInfo(expectedFolder);
+        // Hem kaynak hem hedef klasörün güvenliğini kontrol et.
+        ValidateDirectory(rootFolder);
+        ValidateDirectory(expectedFolder);
+    }
+
+    private static void ValidateDirectory(string folderPath)
+    {
+        DirectoryInfo? directory = new DirectoryInfo(folderPath);
 
         while (directory is not null)
         {
-            if ((File.GetAttributes(directory.FullName)
-                & FileAttributes.ReparsePoint) != 0)
+            FileAttributes attributes =
+                File.GetAttributes(directory.FullName);
+
+            if ((attributes & FileAttributes.Directory) == 0)
+            {
+                throw new IOException(
+                    "Geçerli bir klasör bulunamadı.");
+            }
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
                 throw new IOException(
                     "Bağlantı içeren klasörlerde geri alma yapılamaz.");
@@ -144,7 +199,8 @@ public class UndoService
             return true;
         }
 
-        string extension = Path.GetExtension(originalName);
+        string extension =
+            Path.GetExtension(originalName);
 
         string nameWithoutExtension =
             Path.GetFileNameWithoutExtension(originalName);
@@ -153,9 +209,11 @@ public class UndoService
         string suffix = $"){extension}";
 
         if (!currentName.StartsWith(
-                prefix, StringComparison.OrdinalIgnoreCase) ||
+                prefix,
+                StringComparison.OrdinalIgnoreCase) ||
             !currentName.EndsWith(
-                suffix, StringComparison.OrdinalIgnoreCase))
+                suffix,
+                StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -169,7 +227,8 @@ public class UndoService
         }
 
         string number = currentName.Substring(
-            prefix.Length, numberLength);
+            prefix.Length,
+            numberLength);
 
         return int.TryParse(number, out int counter)
             && counter > 0

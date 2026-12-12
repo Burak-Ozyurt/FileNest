@@ -91,11 +91,9 @@ public class MainViewModel : INotifyPropertyChanged
     public bool IsWindowsFoldersMode =>
         SelectedMode == OrganizationMode.WindowsFolders;
 
-    // Windows modunda taşıma entegrasyonu tamamlanana kadar
-    // yalnızca önizleme yapılmasına izin ver.
+    // Her iki düzenleme modunda da uygun dosyalar taşınabilir.
     public bool CanOrganize =>
         !IsBusy &&
-        IsSelectedFolderMode &&
         Files.Any(file => file.IsSelected && file.CanSelect);
 
     public int ProgressValue
@@ -165,11 +163,18 @@ public class MainViewModel : INotifyPropertyChanged
 
     private string PreviewSummary()
     {
+        int alreadyAtDestination = Files.Count(
+            file => file.IsAlreadyAtDestination);
+
         string summary = $"{Files.Count} dosya bulundu.";
 
-        return IsWindowsFoldersMode
-            ? $"{summary} Windows klasörleri için yalnızca önizleme etkin."
-            : summary;
+        if (alreadyAtDestination > 0)
+        {
+            summary +=
+                $" {alreadyAtDestination} dosya zaten hedef konumda.";
+        }
+
+        return summary;
     }
 
     // Düzenleme modu değiştiğinde yeniden tarama yapmadan
@@ -216,9 +221,7 @@ public class MainViewModel : INotifyPropertyChanged
             }
             else
             {
-                Status = IsWindowsFoldersMode
-                    ? "Windows klasörleri için yalnızca önizleme etkin."
-                    : "";
+                Status = "";
             }
         }
         catch (Exception ex) when (
@@ -363,6 +366,7 @@ public class MainViewModel : INotifyPropertyChanged
                     var record = new FileOperationRecord
                     {
                         SessionId = sessionId,
+                        OrganizationMode = SelectedMode,
                         OriginalPath = file.SourcePath,
                         NewPath = newFullPath,
                         OperationTime = DateTimeOffset.Now,
