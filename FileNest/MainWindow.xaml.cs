@@ -16,6 +16,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
     }
 
+    // Kullanıcının düzenlemek istediği klasörü seçmesini sağlar.
     private void SelectFolder_Click(
         object sender,
         RoutedEventArgs e)
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
         }
     }
 
+    // Seçilen klasördeki dosyaları tarar.
     private async void Scan_Click(
         object sender,
         RoutedEventArgs e)
@@ -38,7 +40,7 @@ public partial class MainWindow : Window
         await _viewModel.ScanAsync();
     }
 
-    // Seçilen klasör içerisinde düzenleme moduna geç.
+    // Seçilen klasör içerisinde düzenleme moduna geçer.
     private async void SelectedFolderMode_Click(
         object sender,
         RoutedEventArgs e)
@@ -47,7 +49,7 @@ public partial class MainWindow : Window
             OrganizationMode.SelectedFolder);
     }
 
-    // Windows'un kişisel klasörlerine düzenleme moduna geç.
+    // Windows'un kişisel klasörlerine düzenleme moduna geçer.
     private async void WindowsFoldersMode_Click(
         object sender,
         RoutedEventArgs e)
@@ -56,6 +58,23 @@ public partial class MainWindow : Window
             OrganizationMode.WindowsFolders);
     }
 
+    // Tüm uygun dosyaları seçer.
+    private void SelectAll_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        _viewModel.SelectAll();
+    }
+
+    // Mevcut dosya seçimlerini temizler.
+    private void ClearSelection_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        _viewModel.ClearSelection();
+    }
+
+    // Seçilen dosyaların düzenlenmesini başlatır.
     private async void Organize_Click(
         object sender,
         RoutedEventArgs e)
@@ -63,6 +82,7 @@ public partial class MainWindow : Window
         await _viewModel.OrganizeAsync();
     }
 
+    // Son düzenleme oturumunu kullanıcı onayıyla geri alır.
     private async void Undo_Click(
         object sender,
         RoutedEventArgs e)
@@ -73,7 +93,6 @@ public partial class MainWindow : Window
 
         if (folderPath is null) return;
 
-        // Kullanıcıdan geri alma işlemi için onay al.
         var result = MessageBox.Show(
             this,
             $"Seçilen klasör:\n{folderPath}\n\n" +

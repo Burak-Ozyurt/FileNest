@@ -1,6 +1,7 @@
 ﻿<Window x:Class="FileNest.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:FileNest.Converters"
         Title="FileNest — Dosya Düzenleme Aracı"
         Width="1200"
         Height="800"
@@ -10,6 +11,13 @@
         Background="{StaticResource BackgroundBrush}"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True">
+
+    <!-- Veri dönüştürücüleri -->
+
+    <Window.Resources>
+        <converters:FileSizeConverter x:Key="FileSizeConverter"/>
+        <converters:FileStatusConverter x:Key="FileStatusConverter"/>
+    </Window.Resources>
 
     <Grid Margin="18">
 
@@ -183,15 +191,13 @@
 
                     <RadioButton Content="Seçilen klasör içerisinde düzenle"
                                  GroupName="OrganizationMode"
-                                 IsChecked="{Binding IsSelectedFolderMode,
-                                             Mode=OneWay}"
+                                 IsChecked="{Binding IsSelectedFolderMode, Mode=OneWay}"
                                  Click="SelectedFolderMode_Click"
                                  Style="{StaticResource ModeRadioButtonStyle}"/>
 
                     <RadioButton Content="Windows'un kişisel klasörlerine düzenle"
                                  GroupName="OrganizationMode"
-                                 IsChecked="{Binding IsWindowsFoldersMode,
-                                             Mode=OneWay}"
+                                 IsChecked="{Binding IsWindowsFoldersMode, Mode=OneWay}"
                                  Click="WindowsFoldersMode_Click"
                                  Style="{StaticResource ModeRadioButtonStyle}"/>
 
@@ -217,13 +223,15 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Tablo başlığı -->
+                <!-- Tablo başlığı ve toplu seçim butonları -->
 
                 <Grid Grid.Row="0"
                       Margin="0,0,0,14">
 
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
@@ -234,10 +242,37 @@
                                Foreground="{StaticResource TextPrimaryBrush}"
                                VerticalAlignment="Center"/>
 
-                    <Border Grid.Column="1"
+                    <!-- Tümünü seç -->
+
+                    <Button Grid.Column="1"
+                            Content="Tümünü Seç"
+                            Click="SelectAll_Click"
+                            IsEnabled="{Binding CanEditSelection}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            FontSize="12"
+                            Padding="12,6"
+                            MinHeight="32"
+                            Margin="0,0,8,0"/>
+
+                    <!-- Seçimi temizle -->
+
+                    <Button Grid.Column="2"
+                            Content="Seçimi Temizle"
+                            Click="ClearSelection_Click"
+                            IsEnabled="{Binding CanEditSelection}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            FontSize="12"
+                            Padding="12,6"
+                            MinHeight="32"
+                            Margin="0,0,12,0"/>
+
+                    <!-- Toplam dosya sayısı -->
+
+                    <Border Grid.Column="3"
                             Background="{StaticResource PrimaryLightBrush}"
                             CornerRadius="12"
-                            Padding="12,5">
+                            Padding="12,5"
+                            VerticalAlignment="Center">
 
                         <TextBlock Text="{Binding Files.Count,
                                           StringFormat={}{0} dosya}"
@@ -282,32 +317,15 @@
 
                         <Style TargetType="DataGridColumnHeader">
 
-                            <Setter Property="Background"
-                                    Value="#F1F5F9"/>
-
-                            <Setter Property="Foreground"
-                                    Value="#334155"/>
-
-                            <Setter Property="FontWeight"
-                                    Value="SemiBold"/>
-
-                            <Setter Property="FontSize"
-                                    Value="13"/>
-
-                            <Setter Property="Height"
-                                    Value="42"/>
-
-                            <Setter Property="Padding"
-                                    Value="12,0"/>
-
-                            <Setter Property="BorderThickness"
-                                    Value="0,0,0,1"/>
-
-                            <Setter Property="BorderBrush"
-                                    Value="#E2E8F0"/>
-
-                            <Setter Property="HorizontalContentAlignment"
-                                    Value="Left"/>
+                            <Setter Property="Background" Value="#F1F5F9"/>
+                            <Setter Property="Foreground" Value="#334155"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="FontSize" Value="13"/>
+                            <Setter Property="Height" Value="42"/>
+                            <Setter Property="Padding" Value="12,0"/>
+                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Left"/>
 
                         </Style>
 
@@ -319,27 +337,21 @@
 
                         <Style TargetType="DataGridRow">
 
-                            <Setter Property="BorderThickness"
-                                    Value="0"/>
+                            <Setter Property="BorderThickness" Value="0"/>
 
                             <Style.Triggers>
 
-                                <Trigger Property="IsMouseOver"
-                                         Value="True">
+                                <Trigger Property="IsMouseOver" Value="True">
 
                                     <Setter Property="Background"
-                                            Value="#EFF6FF"/>
+                                            Value="{StaticResource PrimaryLightBrush}"/>
 
                                 </Trigger>
 
-                                <Trigger Property="IsSelected"
-                                         Value="True">
+                                <Trigger Property="IsSelected" Value="True">
 
-                                    <Setter Property="Background"
-                                            Value="#DBEAFE"/>
-
-                                    <Setter Property="Foreground"
-                                            Value="#1E3A8A"/>
+                                    <Setter Property="Background" Value="#DBEAFE"/>
+                                    <Setter Property="Foreground" Value="#1E3A8A"/>
 
                                 </Trigger>
 
@@ -355,28 +367,19 @@
 
                         <Style TargetType="DataGridCell">
 
-                            <Setter Property="BorderThickness"
-                                    Value="0"/>
-
-                            <Setter Property="Background"
-                                    Value="Transparent"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
 
                             <Setter Property="Foreground"
                                     Value="{StaticResource TextPrimaryBrush}"/>
 
-                            <Setter Property="VerticalContentAlignment"
-                                    Value="Center"/>
-
                             <Style.Triggers>
 
-                                <Trigger Property="IsSelected"
-                                         Value="True">
+                                <Trigger Property="IsSelected" Value="True">
 
-                                    <Setter Property="Background"
-                                            Value="Transparent"/>
-
-                                    <Setter Property="Foreground"
-                                            Value="#1E3A8A"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="#1E3A8A"/>
 
                                 </Trigger>
 
@@ -393,14 +396,9 @@
                         <Style x:Key="CellTextStyle"
                                TargetType="TextBlock">
 
-                            <Setter Property="VerticalAlignment"
-                                    Value="Center"/>
-
-                            <Setter Property="Margin"
-                                    Value="12,8"/>
-
-                            <Setter Property="TextTrimming"
-                                    Value="CharacterEllipsis"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="12,6"/>
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
 
                         </Style>
 
@@ -429,10 +427,11 @@
 
                                             <Style TargetType="CheckBox">
 
-                                                <Setter Property="IsEnabled"
-                                                        Value="True"/>
+                                                <Setter Property="IsEnabled" Value="True"/>
 
                                                 <Style.Triggers>
+
+                                                    <!-- Seçilemeyen dosyaları kilitle -->
 
                                                     <DataTrigger Binding="{Binding CanSelect}"
                                                                  Value="False">
@@ -441,6 +440,8 @@
                                                                 Value="False"/>
 
                                                     </DataTrigger>
+
+                                                    <!-- İşlem sırasında seçimleri kilitle -->
 
                                                     <DataTrigger Binding="{Binding DataContext.CanEditSelection,
                                                                   RelativeSource={RelativeSource AncestorType=DataGrid}}"
@@ -491,8 +492,11 @@
 
                         <!-- Dosya boyutu -->
 
-                        <DataGridTextColumn Header="Boyut (bayt)"
-                                            Binding="{Binding Length}"
+                        <DataGridTextColumn Header="Boyut"
+                                            Binding="{Binding Length,
+                                                      Mode=OneWay,
+                                                      Converter={StaticResource FileSizeConverter}}"
+                                            SortMemberPath="Length"
                                             ElementStyle="{StaticResource CellTextStyle}"
                                             Width="110"/>
 
@@ -506,8 +510,7 @@
                         <!-- Hedef konumu -->
 
                         <DataGridTextColumn Header="Hedef konum"
-                                            Binding="{Binding TargetPath,
-                                                      Mode=OneWay}"
+                                            Binding="{Binding TargetPath, Mode=OneWay}"
                                             Width="3*"
                                             MinWidth="200">
 
@@ -528,34 +531,35 @@
 
                         </DataGridTextColumn>
 
-                        <!-- İşlem durumu -->
+                        <!-- Renkli işlem durumu etiketleri -->
 
-                        <DataGridTextColumn Header="Durum"
-                                            Binding="{Binding Status}"
-                                            Width="170">
+                        <DataGridTemplateColumn Header="Durum"
+                                                Width="170"
+                                                SortMemberPath="Status">
 
-                            <DataGridTextColumn.ElementStyle>
+                            <DataGridTemplateColumn.CellTemplate>
 
-                                <Style TargetType="TextBlock"
-                                       BasedOn="{StaticResource CellTextStyle}">
+                                <DataTemplate>
 
-                                    <Setter Property="TextWrapping"
-                                            Value="Wrap"/>
+                                    <Border Style="{StaticResource StatusBadgeStyle}"
+                                            Tag="{Binding Status,
+                                                  Converter={StaticResource FileStatusConverter}}"
+                                            ToolTip="{Binding Status}">
 
-                                    <Setter Property="TextTrimming"
-                                            Value="None"/>
+                                        <TextBlock Text="{Binding Status}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center"
+                                                   TextAlignment="Center"/>
 
-                                    <Setter Property="FontWeight"
-                                            Value="SemiBold"/>
+                                    </Border>
 
-                                    <Setter Property="Foreground"
-                                            Value="{StaticResource TextSecondaryBrush}"/>
+                                </DataTemplate>
 
-                                </Style>
+                            </DataGridTemplateColumn.CellTemplate>
 
-                            </DataGridTextColumn.ElementStyle>
-
-                        </DataGridTextColumn>
+                        </DataGridTemplateColumn>
 
                     </DataGrid.Columns>
 
@@ -566,14 +570,14 @@
                 <StackPanel Grid.Row="1"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
+                            Margin="0,42,0,0"
                             IsHitTestVisible="False">
 
                     <StackPanel.Style>
 
                         <Style TargetType="StackPanel">
 
-                            <Setter Property="Visibility"
-                                    Value="Collapsed"/>
+                            <Setter Property="Visibility" Value="Collapsed"/>
 
                             <Style.Triggers>
 
@@ -589,8 +593,7 @@
 
                                     </MultiDataTrigger.Conditions>
 
-                                    <Setter Property="Visibility"
-                                            Value="Visible"/>
+                                    <Setter Property="Visibility" Value="Visible"/>
 
                                 </MultiDataTrigger>
 
@@ -602,10 +605,10 @@
 
                     <TextBlock Text="&#xE8B7;"
                                FontFamily="Segoe MDL2 Assets"
-                               FontSize="42"
+                               FontSize="32"
                                Foreground="#94A3B8"
                                HorizontalAlignment="Center"
-                               Margin="0,20,0,12"/>
+                               Margin="0,0,0,8"/>
 
                     <TextBlock Text="Gösterilecek dosya yok"
                                FontSize="17"
@@ -652,17 +655,16 @@
                     </Grid.ColumnDefinitions>
 
                     <ProgressBar Grid.Column="0"
-             Minimum="0"
-             Maximum="100"
-             Height="8"
-             BorderThickness="0"
-             Background="#E2E8F0"
-             Foreground="{StaticResource PrimaryBrush}"
-             Value="{Binding ProgressValue, Mode=OneWay}"/>
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Height="8"
+                                 BorderThickness="0"
+                                 Background="#E2E8F0"
+                                 Foreground="{StaticResource PrimaryBrush}"
+                                 Value="{Binding ProgressValue, Mode=OneWay}"/>
 
                     <TextBlock Grid.Column="1"
-                               Text="{Binding ProgressValue,
-                                      StringFormat={}{0}%}"
+                               Text="{Binding ProgressValue, StringFormat={}{0}%}"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                FontSize="13"
                                FontWeight="SemiBold"
@@ -685,6 +687,7 @@
                                 Margin="0,0,15,0">
 
                         <TextBlock Text="{Binding SelectionSummary}"
+                                   TextWrapping="Wrap"
                                    FontSize="15"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}"/>
@@ -708,6 +711,8 @@
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
 
+                        <!-- Geri alma butonu -->
+
                         <Button Click="Undo_Click"
                                 IsEnabled="{Binding CanUndo}"
                                 Style="{StaticResource SecondaryButtonStyle}"
@@ -727,6 +732,8 @@
                             </StackPanel>
 
                         </Button>
+
+                        <!-- Düzenleme butonu -->
 
                         <Button Click="Organize_Click"
                                 IsEnabled="{Binding CanOrganize}"

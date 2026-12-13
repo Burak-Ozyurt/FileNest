@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using FileNest.Models;
 using FileNest.Services;
+using FileNest.Converters;
 
 namespace FileNest.ViewModels;
 
@@ -21,6 +22,7 @@ public class MainViewModel : INotifyPropertyChanged
     private string? _selectedFolderPath;
     private bool _isBusy;
     private int _progressValue;
+    private bool _isUpdatingSelection;
 
     public string? SelectedFolderPath
     {
@@ -125,7 +127,10 @@ public class MainViewModel : INotifyPropertyChanged
                 }
             }
 
-            return $"{count} dosya seçili, toplam {totalBytes:N0} bayt";
+            string formattedSize =
+                FileSizeConverter.FormatSize(totalBytes);
+
+            return $"{count} dosya seçili, toplam {formattedSize}";
         }
     }
 
@@ -242,6 +247,44 @@ public class MainViewModel : INotifyPropertyChanged
             Notify(nameof(Status));
 
             IsBusy = false;
+        }
+    }
+
+    // Seçilebilen tüm dosyaları işaretler.
+    public void SelectAll()
+    {
+        UpdateSelection(true);
+    }
+
+    // Seçilebilen tüm dosyaların işaretini kaldırır.
+    public void ClearSelection()
+    {
+        UpdateSelection(false);
+    }
+
+    // Toplu seçim işlemlerini tek noktadan yönetir.
+    private void UpdateSelection(bool isSelected)
+    {
+        if (IsBusy || Files.Count == 0) return;
+
+        _isUpdatingSelection = true;
+
+        try
+        {
+            foreach (var file in Files)
+            {
+                if (file.CanSelect)
+                {
+                    file.IsSelected = isSelected;
+                }
+            }
+        }
+        finally
+        {
+            _isUpdatingSelection = false;
+
+            Notify(nameof(SelectionSummary));
+            Notify(nameof(CanOrganize));
         }
     }
 
@@ -673,9 +716,13 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private void OnFilePropertyChanged(
-        object? sender,
-        PropertyChangedEventArgs e)
+    object? sender,
+    PropertyChangedEventArgs e)
     {
+        // Toplu seçim sırasında özeti her dosya için
+        // tekrar hesaplamayı engelle.
+        if (_isUpdatingSelection) return;
+
         if (e.PropertyName == nameof(FilePreviewItem.IsSelected) ||
             e.PropertyName == nameof(FilePreviewItem.IsMoved) ||
             e.PropertyName == nameof(FilePreviewItem.IsAlreadyAtDestination))

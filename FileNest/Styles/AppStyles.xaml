@@ -315,4 +315,161 @@
 
     </Style>
 
+    <!-- ================================ -->
+    <!-- DURUM ETİKETİ RENKLERİ           -->
+    <!-- ================================ -->
+
+    <SolidColorBrush x:Key="ReadyBackgroundBrush"
+                     Color="#DBEAFE"/>
+
+    <SolidColorBrush x:Key="ReadyForegroundBrush"
+                     Color="#1D4ED8"/>
+
+    <SolidColorBrush x:Key="SuccessBackgroundBrush"
+                     Color="#DCFCE7"/>
+
+    <SolidColorBrush x:Key="WarningBackgroundBrush"
+                     Color="#FEF3C7"/>
+
+    <SolidColorBrush x:Key="ErrorBackgroundBrush"
+                     Color="#FEE2E2"/>
+
+    <SolidColorBrush x:Key="ProcessingBackgroundBrush"
+                     Color="#EDE9FE"/>
+
+    <SolidColorBrush x:Key="InactiveBackgroundBrush"
+                     Color="#F1F5F9"/>
+
+    <!-- ================================ -->
+    <!-- DOSYA DURUM ETİKETLERİ           -->
+    <!-- ================================ -->
+
+    <Style x:Key="StatusBadgeStyle"
+           TargetType="Border">
+
+        <Setter Property="CornerRadius"
+                Value="10"/>
+
+        <Setter Property="Padding"
+                Value="10,4"/>
+
+        <Setter Property="Margin"
+                Value="8,4"/>
+
+        <Setter Property="HorizontalAlignment"
+                Value="Left"/>
+
+        <Setter Property="VerticalAlignment"
+                Value="Center"/>
+
+        <Setter Property="Background"
+                Value="{StaticResource InactiveBackgroundBrush}"/>
+
+        <Setter Property="TextElement.Foreground"
+                Value="{StaticResource TextSecondaryBrush}"/>
+
+        <Style.Triggers>
+
+            <!-- Hazır -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="Ready">
+
+                <Setter Property="Background"
+                        Value="{StaticResource ReadyBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource ReadyForegroundBrush}"/>
+
+            </DataTrigger>
+
+            <!-- Başarıyla taşındı -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="Moved">
+
+                <Setter Property="Background"
+                        Value="{StaticResource SuccessBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource SuccessBrush}"/>
+
+            </DataTrigger>
+
+            <!-- Taşıma devam ediyor -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="Moving">
+
+                <Setter Property="Background"
+                        Value="{StaticResource ProcessingBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource ProcessingBrush}"/>
+
+            </DataTrigger>
+
+            <!-- Zaten hedef konumda -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="AlreadyAtDestination">
+
+                <Setter Property="Background"
+                        Value="{StaticResource WarningBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource WarningBrush}"/>
+
+            </DataTrigger>
+
+            <!-- Atlanan dosya -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="Skipped">
+
+                <Setter Property="Background"
+                        Value="{StaticResource WarningBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource WarningBrush}"/>
+
+            </DataTrigger>
+
+            <!-- Hatalı işlem -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="Error">
+
+                <Setter Property="Background"
+                        Value="{StaticResource ErrorBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource ErrorBrush}"/>
+
+            </DataTrigger>
+
+            <!-- Seçilmeyen dosya -->
+
+            <DataTrigger Binding="{Binding Tag,
+                          RelativeSource={RelativeSource Self}}"
+                         Value="NotSelected">
+
+                <Setter Property="Background"
+                        Value="{StaticResource InactiveBackgroundBrush}"/>
+
+                <Setter Property="TextElement.Foreground"
+                        Value="{StaticResource TextSecondaryBrush}"/>
+
+            </DataTrigger>
+
+        </Style.Triggers>
+
+    </Style>
+
 </ResourceDictionary>
