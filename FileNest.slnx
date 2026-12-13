@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="FileNest.Tests/FileNest.Tests.csproj" />
   <Project Path="FileNest/FileNest.csproj" />
 </Solution>

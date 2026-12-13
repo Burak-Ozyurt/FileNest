@@ -17,15 +17,33 @@ public class OperationLogService
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+
         Converters =
         {
             new JsonStringEnumConverter(allowIntegerValues: false)
         }
     };
 
+    // Uygulama normal çalışırken varsayılan kayıt klasörünü kullanır.
     public OperationLogService()
+        : this(GetDefaultLogDirectory())
     {
-        // Kullanıcının yerel uygulama verileri klasörünü bul.
+    }
+
+    // Testlerde bağımsız bir kayıt klasörü kullanılabilmesini sağlar.
+    public OperationLogService(string logDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(logDirectory);
+
+        _logDirectory = Path.GetFullPath(logDirectory);
+
+        _logFilePath = Path.Combine(
+            _logDirectory,
+            "operations.json");
+    }
+
+    private static string GetDefaultLogDirectory()
+    {
         string localAppData = Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData);
 
@@ -35,10 +53,7 @@ public class OperationLogService
                 "Uygulama veri klasörü bulunamadı.");
         }
 
-        _logDirectory = Path.Combine(localAppData, "FileNest");
-
-        _logFilePath = Path.Combine(
-            _logDirectory, "operations.json");
+        return Path.Combine(localAppData, "FileNest");
     }
 
     public async Task SaveAsync(
@@ -48,7 +63,8 @@ public class OperationLogService
 
         // Yazma yarıda kesilirse mevcut kayıtları koru.
         string tempPath = Path.Combine(
-            _logDirectory, $"{Guid.NewGuid():N}.tmp");
+            _logDirectory,
+            $"{Guid.NewGuid():N}.tmp");
 
         try
         {
@@ -61,13 +77,18 @@ public class OperationLogService
                 useAsync: true))
             {
                 await JsonSerializer.SerializeAsync(
-                    stream, records, JsonOptions);
+                    stream,
+                    records,
+                    JsonOptions);
 
                 await stream.FlushAsync();
             }
 
             // Geçici dosya başarıyla yazıldıktan sonra kaydı güncelle.
-            File.Move(tempPath, _logFilePath, overwrite: true);
+            File.Move(
+                tempPath,
+                _logFilePath,
+                overwrite: true);
         }
         finally
         {
@@ -101,7 +122,8 @@ public class OperationLogService
 
             var records = await JsonSerializer
                 .DeserializeAsync<List<FileOperationRecord>>(
-                    stream, JsonOptions);
+                    stream,
+                    JsonOptions);
 
             if (records is null)
             {
@@ -122,7 +144,8 @@ public class OperationLogService
         catch (JsonException ex)
         {
             throw new InvalidDataException(
-                "İşlem kayıt dosyası bozuk veya geçersiz.", ex);
+                "İşlem kayıt dosyası bozuk veya geçersiz.",
+                ex);
         }
     }
 }
