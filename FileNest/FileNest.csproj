@@ -6,6 +6,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+	<ApplicationIcon>Assets\FileNest.ico</ApplicationIcon>
   </PropertyGroup>
 
+	<ItemGroup>
+		<None Remove="Assets\FileNestLogo.png" />
+		<None Remove="Assets\FileNest.ico" />
+
+		<Resource Include="Assets\FileNestLogo.png" />
+		<Resource Include="Assets\FileNest.ico" />
+	</ItemGroup>	
+	
 </Project>

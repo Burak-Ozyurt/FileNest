@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:FileNest.Converters"
         Title="FileNest — Dosya Düzenleme Aracı"
+        Icon="/Assets/FileNest.ico"
         Width="1200"
         Height="800"
         MinWidth="900"
@@ -40,23 +41,17 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Geçici uygulama simgesi -->
+            <!-- FileNest uygulama logosu -->
 
-            <Border Grid.Column="0"
-                    Width="54"
-                    Height="54"
-                    CornerRadius="14"
-                    Background="{StaticResource PrimaryBrush}"
-                    VerticalAlignment="Center">
-
-                <TextBlock Text="&#xE8B7;"
-                           FontFamily="Segoe MDL2 Assets"
-                           FontSize="28"
-                           Foreground="White"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"/>
-
-            </Border>
+            <Image Grid.Column="0"
+                   Source="/Assets/FileNestLogo.png"
+                   Width="54"
+                   Height="54"
+                   Stretch="Uniform"
+                   VerticalAlignment="Center"
+                   HorizontalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality"
+                   AutomationProperties.Name="FileNest logosu"/>
 
             <StackPanel Grid.Column="1"
                         Margin="14,0,0,0"
@@ -106,7 +101,7 @@
                     <!-- Klasör yolu -->
 
                     <Border Grid.Column="0"
-                            Background="#F8FAFC"
+                            Background="#FAFAFA"
                             BorderBrush="{StaticResource BorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
@@ -119,13 +114,30 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0"
-                                       Text="&#xE8B7;"
-                                       FontFamily="Segoe MDL2 Assets"
-                                       FontSize="17"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,10,0"/>
+                            <!-- Seçilen klasör simgesi -->
+
+                            <Viewbox Grid.Column="0"
+                                     Width="19"
+                                     Height="19"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0">
+
+                                <Path Data="M 3,5
+                                            Q 3,3 5,3
+                                            L 10,3
+                                            L 13,6
+                                            L 21,6
+                                            Q 23,6 23,8
+                                            L 23,19
+                                            Q 23,21 21,21
+                                            L 5,21
+                                            Q 3,21 3,19 Z"
+                                      Stroke="{StaticResource TextSecondaryBrush}"
+                                      StrokeThickness="1.8"
+                                      StrokeLineJoin="Round"
+                                      Fill="Transparent"/>
+
+                            </Viewbox>
 
                             <TextBox Grid.Column="1"
                                      Text="{Binding SelectedFolderPath,
@@ -247,7 +259,7 @@
                     <Button Grid.Column="1"
                             Content="Tümünü Seç"
                             Click="SelectAll_Click"
-                            IsEnabled="{Binding CanEditSelection}"
+                            IsEnabled="{Binding CanSelectAll}"
                             Style="{StaticResource SecondaryButtonStyle}"
                             FontSize="12"
                             Padding="12,6"
@@ -259,7 +271,7 @@
                     <Button Grid.Column="2"
                             Content="Seçimi Temizle"
                             Click="ClearSelection_Click"
-                            IsEnabled="{Binding CanEditSelection}"
+                            IsEnabled="{Binding CanClearSelection}"
                             Style="{StaticResource SecondaryButtonStyle}"
                             FontSize="12"
                             Padding="12,6"
@@ -296,11 +308,11 @@
                           CanUserReorderColumns="False"
                           HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
-                          HorizontalGridLinesBrush="#E2E8F0"
+                          HorizontalGridLinesBrush="#E4E4E7"
                           Background="White"
                           BorderThickness="0"
                           RowBackground="White"
-                          AlternatingRowBackground="#F8FAFC"
+                          AlternatingRowBackground="#FAFAFA"
                           Foreground="{StaticResource TextPrimaryBrush}"
                           FontSize="13"
                           MinRowHeight="32"
@@ -317,14 +329,14 @@
 
                         <Style TargetType="DataGridColumnHeader">
 
-                            <Setter Property="Background" Value="#F1F5F9"/>
-                            <Setter Property="Foreground" Value="#334155"/>
+                            <Setter Property="Background" Value="#F4F4F5"/>
+                            <Setter Property="Foreground" Value="#3F3F46"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                             <Setter Property="FontSize" Value="13"/>
                             <Setter Property="Height" Value="42"/>
                             <Setter Property="Padding" Value="12,0"/>
                             <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                            <Setter Property="BorderBrush" Value="#E4E4E7"/>
                             <Setter Property="HorizontalContentAlignment" Value="Left"/>
 
                         </Style>
@@ -350,8 +362,8 @@
 
                                 <Trigger Property="IsSelected" Value="True">
 
-                                    <Setter Property="Background" Value="#DBEAFE"/>
-                                    <Setter Property="Foreground" Value="#1E3A8A"/>
+                                    <Setter Property="Background" Value="#FFE4E6"/>
+                                    <Setter Property="Foreground" Value="#881337"/>
 
                                 </Trigger>
 
@@ -379,7 +391,7 @@
                                 <Trigger Property="IsSelected" Value="True">
 
                                     <Setter Property="Background" Value="Transparent"/>
-                                    <Setter Property="Foreground" Value="#1E3A8A"/>
+                                    <Setter Property="Foreground" Value="#881337"/>
 
                                 </Trigger>
 
@@ -409,46 +421,45 @@
                         <!-- Dosya seçim kutuları -->
 
                         <DataGridTemplateColumn Header="Seç"
-                                                Width="60">
+                        Width="60">
 
                             <DataGridTemplateColumn.CellTemplate>
 
                                 <DataTemplate>
 
                                     <CheckBox IsChecked="{Binding IsSelected,
-                                                         Mode=TwoWay,
-                                                         UpdateSourceTrigger=PropertyChanged}"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              Cursor="Hand"
-                                              AutomationProperties.Name="{Binding Name}">
+                                  Mode=TwoWay,
+                                  UpdateSourceTrigger=PropertyChanged}"
+                      AutomationProperties.Name="{Binding Name}">
 
                                         <CheckBox.Style>
 
-                                            <Style TargetType="CheckBox">
+                                            <Style TargetType="CheckBox"
+                           BasedOn="{StaticResource FileCheckBoxStyle}">
 
-                                                <Setter Property="IsEnabled" Value="True"/>
+                                                <Setter Property="IsEnabled"
+                                Value="True"/>
 
                                                 <Style.Triggers>
 
-                                                    <!-- Seçilemeyen dosyaları kilitle -->
+                                                    <!-- Taşınan dosyaların tekrar seçilmesini engelle. -->
 
                                                     <DataTrigger Binding="{Binding CanSelect}"
-                                                                 Value="False">
+                                         Value="False">
 
                                                         <Setter Property="IsEnabled"
-                                                                Value="False"/>
+                                        Value="False"/>
 
                                                     </DataTrigger>
 
-                                                    <!-- İşlem sırasında seçimleri kilitle -->
+                                                    <!-- İşlem sırasında seçimleri kilitle. -->
 
                                                     <DataTrigger Binding="{Binding DataContext.CanEditSelection,
-                                                                  RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                 Value="False">
+                                          RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                         Value="False">
 
                                                         <Setter Property="IsEnabled"
-                                                                Value="False"/>
+                                        Value="False"/>
 
                                                     </DataTrigger>
 
@@ -603,22 +614,26 @@
 
                     </StackPanel.Style>
 
-                    <TextBlock Text="&#xE8B7;"
-                               FontFamily="Segoe MDL2 Assets"
-                               FontSize="32"
-                               Foreground="#94A3B8"
-                               HorizontalAlignment="Center"
-                               Margin="0,0,0,8"/>
+                    <!-- Boş dosya listesi için FileNest logosu -->
+
+                    <Image Source="/Assets/FileNestLogo.png"
+                           Width="52"
+                           Height="52"
+                           Opacity="0.45"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,0,12"/>
 
                     <TextBlock Text="Gösterilecek dosya yok"
                                FontSize="17"
                                FontWeight="SemiBold"
-                               Foreground="#475569"
+                               Foreground="#52525B"
                                HorizontalAlignment="Center"/>
 
                     <TextBlock Text="Dosyaları görüntülemek için bir klasör seçip Tara butonuna basın."
                                FontSize="13"
-                               Foreground="#64748B"
+                               Foreground="#71717A"
                                TextWrapping="Wrap"
                                TextAlignment="Center"
                                Margin="0,6,0,0"/>
@@ -659,7 +674,7 @@
                                  Maximum="100"
                                  Height="8"
                                  BorderThickness="0"
-                                 Background="#E2E8F0"
+                                 Background="#E4E4E7"
                                  Foreground="{StaticResource PrimaryBrush}"
                                  Value="{Binding ProgressValue, Mode=OneWay}"/>
 

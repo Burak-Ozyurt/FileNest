@@ -3,34 +3,91 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ================================ -->
-    <!-- RENK PALETİ                      -->
+    <!-- FILENEST ANA RENK PALETİ         -->
     <!-- ================================ -->
 
-    <SolidColorBrush x:Key="PrimaryBrush" Color="#2563EB"/>
-    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#1D4ED8"/>
-    <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#1E40AF"/>
-    <SolidColorBrush x:Key="PrimaryLightBrush" Color="#EFF6FF"/>
+    <SolidColorBrush x:Key="PrimaryBrush"
+                     Color="#BE123C"/>
 
-    <SolidColorBrush x:Key="BackgroundBrush" Color="#F1F5F9"/>
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="BorderBrush" Color="#E2E8F0"/>
+    <SolidColorBrush x:Key="PrimaryHoverBrush"
+                     Color="#9F1239"/>
 
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0F172A"/>
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#475569"/>
+    <SolidColorBrush x:Key="PrimaryPressedBrush"
+                     Color="#881337"/>
 
-    <SolidColorBrush x:Key="SuccessBrush" Color="#15803D"/>
-    <SolidColorBrush x:Key="WarningBrush" Color="#B45309"/>
-    <SolidColorBrush x:Key="ErrorBrush" Color="#DC2626"/>
-    <SolidColorBrush x:Key="ProcessingBrush" Color="#7C3AED"/>
+    <SolidColorBrush x:Key="PrimaryLightBrush"
+                     Color="#FFF1F2"/>
 
-    <SolidColorBrush x:Key="DisabledBrush" Color="#E2E8F0"/>
-    <SolidColorBrush x:Key="DisabledTextBrush" Color="#64748B"/>
+    <!-- Arka plan ve yüzey renkleri -->
+
+    <SolidColorBrush x:Key="BackgroundBrush"
+                     Color="#F4F4F5"/>
+
+    <SolidColorBrush x:Key="SurfaceBrush"
+                     Color="#FFFFFF"/>
+
+    <SolidColorBrush x:Key="BorderBrush"
+                     Color="#E4E4E7"/>
+
+    <!-- Yazı renkleri -->
+
+    <SolidColorBrush x:Key="TextPrimaryBrush"
+                     Color="#27272A"/>
+
+    <SolidColorBrush x:Key="TextSecondaryBrush"
+                     Color="#52525B"/>
+
+    <!-- İşlem durum renkleri -->
+
+    <SolidColorBrush x:Key="SuccessBrush"
+                     Color="#15803D"/>
+
+    <SolidColorBrush x:Key="WarningBrush"
+                     Color="#B45309"/>
+
+    <SolidColorBrush x:Key="ErrorBrush"
+                     Color="#DC2626"/>
+
+    <SolidColorBrush x:Key="ProcessingBrush"
+                     Color="#7C3AED"/>
+
+    <!-- Pasif bileşen renkleri -->
+
+    <SolidColorBrush x:Key="DisabledBrush"
+                     Color="#E4E4E7"/>
+
+    <SolidColorBrush x:Key="DisabledTextBrush"
+                     Color="#71717A"/>
+
+    <!-- Durum etiketi renkleri -->
+
+    <SolidColorBrush x:Key="ReadyBackgroundBrush"
+                     Color="#E4E4E7"/>
+
+    <SolidColorBrush x:Key="ReadyForegroundBrush"
+                     Color="#3F3F46"/>
+
+    <SolidColorBrush x:Key="SuccessBackgroundBrush"
+                     Color="#DCFCE7"/>
+
+    <SolidColorBrush x:Key="WarningBackgroundBrush"
+                     Color="#FEF3C7"/>
+
+    <SolidColorBrush x:Key="ErrorBackgroundBrush"
+                     Color="#FEE2E2"/>
+
+    <SolidColorBrush x:Key="ProcessingBackgroundBrush"
+                     Color="#EDE9FE"/>
+
+    <SolidColorBrush x:Key="InactiveBackgroundBrush"
+                     Color="#F4F4F5"/>
 
     <!-- ================================ -->
     <!-- KART TASARIMI                    -->
     <!-- ================================ -->
 
-    <Style x:Key="CardStyle" TargetType="Border">
+    <Style x:Key="CardStyle"
+           TargetType="Border">
 
         <Setter Property="Background"
                 Value="{StaticResource SurfaceBrush}"/>
@@ -56,7 +113,8 @@
     <!-- UYGULAMA BAŞLIĞI                 -->
     <!-- ================================ -->
 
-    <Style x:Key="TitleStyle" TargetType="TextBlock">
+    <Style x:Key="TitleStyle"
+           TargetType="TextBlock">
 
         <Setter Property="FontFamily"
                 Value="Segoe UI"/>
@@ -74,7 +132,8 @@
 
     <!-- Bölüm başlıkları -->
 
-    <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+    <Style x:Key="SectionTitleStyle"
+           TargetType="TextBlock">
 
         <Setter Property="FontSize"
                 Value="15"/>
@@ -92,7 +151,8 @@
 
     <!-- Açıklama metinleri -->
 
-    <Style x:Key="DescriptionStyle" TargetType="TextBlock">
+    <Style x:Key="DescriptionStyle"
+           TargetType="TextBlock">
 
         <Setter Property="FontSize"
                 Value="13"/>
@@ -109,15 +169,29 @@
     <!-- ORTAK BUTON TASARIMI             -->
     <!-- ================================ -->
 
-    <Style x:Key="BaseButtonStyle" TargetType="Button">
+    <Style x:Key="BaseButtonStyle"
+           TargetType="Button">
 
-        <Setter Property="FontFamily" Value="Segoe UI"/>
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Padding" Value="18,10"/>
-        <Setter Property="MinHeight" Value="40"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontFamily"
+                Value="Segoe UI"/>
+
+        <Setter Property="FontSize"
+                Value="14"/>
+
+        <Setter Property="FontWeight"
+                Value="SemiBold"/>
+
+        <Setter Property="Padding"
+                Value="18,10"/>
+
+        <Setter Property="MinHeight"
+                Value="40"/>
+
+        <Setter Property="Cursor"
+                Value="Hand"/>
+
+        <Setter Property="BorderThickness"
+                Value="1"/>
 
         <Setter Property="HorizontalContentAlignment"
                 Value="Center"/>
@@ -154,14 +228,20 @@
 
         <Style.Triggers>
 
-            <Trigger Property="IsKeyboardFocused" Value="True">
+            <!-- Klavye ile odaklanılan buton -->
+
+            <Trigger Property="IsKeyboardFocused"
+                     Value="True">
 
                 <Setter Property="BorderBrush"
                         Value="{StaticResource TextPrimaryBrush}"/>
 
             </Trigger>
 
-            <Trigger Property="IsEnabled" Value="False">
+            <!-- Kullanıma kapalı buton -->
+
+            <Trigger Property="IsEnabled"
+                     Value="False">
 
                 <Setter Property="Background"
                         Value="{StaticResource DisabledBrush}"/>
@@ -203,18 +283,30 @@
             <MultiTrigger>
 
                 <MultiTrigger.Conditions>
-                    <Condition Property="IsMouseOver" Value="True"/>
-                    <Condition Property="IsEnabled" Value="True"/>
+
+                    <Condition Property="IsMouseOver"
+                               Value="True"/>
+
+                    <Condition Property="IsEnabled"
+                               Value="True"/>
+
                 </MultiTrigger.Conditions>
 
                 <Setter Property="Background"
                         Value="{StaticResource PrimaryHoverBrush}"/>
 
+                <Setter Property="BorderBrush"
+                        Value="{StaticResource PrimaryHoverBrush}"/>
+
             </MultiTrigger>
 
-            <Trigger Property="IsPressed" Value="True">
+            <Trigger Property="IsPressed"
+                     Value="True">
 
                 <Setter Property="Background"
+                        Value="{StaticResource PrimaryPressedBrush}"/>
+
+                <Setter Property="BorderBrush"
                         Value="{StaticResource PrimaryPressedBrush}"/>
 
             </Trigger>
@@ -238,15 +330,20 @@
                 Value="{StaticResource TextPrimaryBrush}"/>
 
         <Setter Property="BorderBrush"
-                Value="#CBD5E1"/>
+                Value="#D4D4D8"/>
 
         <Style.Triggers>
 
             <MultiTrigger>
 
                 <MultiTrigger.Conditions>
-                    <Condition Property="IsMouseOver" Value="True"/>
-                    <Condition Property="IsEnabled" Value="True"/>
+
+                    <Condition Property="IsMouseOver"
+                               Value="True"/>
+
+                    <Condition Property="IsEnabled"
+                               Value="True"/>
+
                 </MultiTrigger.Conditions>
 
                 <Setter Property="Background"
@@ -260,10 +357,11 @@
 
             </MultiTrigger>
 
-            <Trigger Property="IsPressed" Value="True">
+            <Trigger Property="IsPressed"
+                     Value="True">
 
                 <Setter Property="Background"
-                        Value="#DBEAFE"/>
+                        Value="#FFE4E6"/>
 
             </Trigger>
 
@@ -272,73 +370,297 @@
     </Style>
 
     <!-- ================================ -->
-    <!-- RADİO BUTTON TASARIMI            -->
+    <!-- RADIO BUTTON TASARIMI            -->
     <!-- ================================ -->
 
     <Style x:Key="ModeRadioButtonStyle"
            TargetType="RadioButton">
 
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize"
+                Value="14"/>
 
         <Setter Property="Foreground"
                 Value="{StaticResource TextSecondaryBrush}"/>
 
-        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Cursor"
+                Value="Hand"/>
+
+        <Setter Property="Margin"
+                Value="0,0,24,0"/>
 
         <Setter Property="VerticalContentAlignment"
                 Value="Center"/>
 
-        <Setter Property="Margin" Value="0,0,24,0"/>
+        <Setter Property="Template">
 
-        <Style.Triggers>
+            <Setter.Value>
 
-            <Trigger Property="IsChecked" Value="True">
+                <ControlTemplate TargetType="RadioButton">
 
-                <Setter Property="Foreground"
-                        Value="{StaticResource PrimaryBrush}"/>
+                    <Grid Background="Transparent">
 
-                <Setter Property="FontWeight"
-                        Value="SemiBold"/>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-            </Trigger>
+                        <!-- Seçim dairesi -->
 
-            <Trigger Property="IsEnabled" Value="False">
+                        <Grid Grid.Column="0"
+                              Width="18"
+                              Height="18"
+                              Margin="0,0,8,0"
+                              VerticalAlignment="Center">
 
-                <Setter Property="Foreground"
-                        Value="{StaticResource DisabledTextBrush}"/>
+                            <Ellipse x:Name="OuterCircle"
+                                     Stroke="#A1A1AA"
+                                     StrokeThickness="1.5"
+                                     Fill="White"/>
 
-                <Setter Property="Cursor" Value="Arrow"/>
+                            <Ellipse x:Name="InnerCircle"
+                                     Width="10"
+                                     Height="10"
+                                     Fill="{StaticResource PrimaryBrush}"
+                                     Visibility="Collapsed"/>
 
-            </Trigger>
+                        </Grid>
 
-        </Style.Triggers>
+                        <!-- Seçenek metni -->
+
+                        <ContentPresenter
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            RecognizesAccessKey="True"
+                            TextElement.Foreground="{TemplateBinding Foreground}"/>
+
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+
+                        <!-- Fare üzerine geldiğinde -->
+
+                        <Trigger Property="IsMouseOver"
+                                 Value="True">
+
+                            <Setter TargetName="OuterCircle"
+                                    Property="Stroke"
+                                    Value="{StaticResource PrimaryBrush}"/>
+
+                        </Trigger>
+
+                        <!-- Seçili durum -->
+
+                        <Trigger Property="IsChecked"
+                                 Value="True">
+
+                            <Setter TargetName="OuterCircle"
+                                    Property="Stroke"
+                                    Value="{StaticResource PrimaryBrush}"/>
+
+                            <Setter TargetName="InnerCircle"
+                                    Property="Visibility"
+                                    Value="Visible"/>
+
+                            <Setter Property="Foreground"
+                                    Value="{StaticResource PrimaryBrush}"/>
+
+                            <Setter Property="FontWeight"
+                                    Value="SemiBold"/>
+
+                        </Trigger>
+
+                        <!-- Klavye ile odaklanıldığında -->
+
+                        <Trigger Property="IsKeyboardFocused"
+                                 Value="True">
+
+                            <Setter TargetName="OuterCircle"
+                                    Property="StrokeThickness"
+                                    Value="2.5"/>
+
+                        </Trigger>
+
+                        <!-- İşlem sırasında pasif görünüm -->
+
+                        <Trigger Property="IsEnabled"
+                                 Value="False">
+
+                            <Setter TargetName="OuterCircle"
+                                    Property="Stroke"
+                                    Value="{StaticResource DisabledTextBrush}"/>
+
+                            <Setter TargetName="InnerCircle"
+                                    Property="Fill"
+                                    Value="{StaticResource DisabledTextBrush}"/>
+
+                            <Setter Property="Foreground"
+                                    Value="{StaticResource DisabledTextBrush}"/>
+
+                            <Setter Property="Cursor"
+                                    Value="Arrow"/>
+
+                            <Setter Property="Opacity"
+                                    Value="0.65"/>
+
+                        </Trigger>
+
+                    </ControlTemplate.Triggers>
+
+                </ControlTemplate>
+
+            </Setter.Value>
+
+        </Setter>
 
     </Style>
 
     <!-- ================================ -->
-    <!-- DURUM ETİKETİ RENKLERİ           -->
+    <!-- CHECKBOX TASARIMI                -->
     <!-- ================================ -->
 
-    <SolidColorBrush x:Key="ReadyBackgroundBrush"
-                     Color="#DBEAFE"/>
+    <Style x:Key="FileCheckBoxStyle"
+           TargetType="CheckBox">
 
-    <SolidColorBrush x:Key="ReadyForegroundBrush"
-                     Color="#1D4ED8"/>
+        <Setter Property="Cursor"
+                Value="Hand"/>
 
-    <SolidColorBrush x:Key="SuccessBackgroundBrush"
-                     Color="#DCFCE7"/>
+        <Setter Property="HorizontalAlignment"
+                Value="Center"/>
 
-    <SolidColorBrush x:Key="WarningBackgroundBrush"
-                     Color="#FEF3C7"/>
+        <Setter Property="VerticalAlignment"
+                Value="Center"/>
 
-    <SolidColorBrush x:Key="ErrorBackgroundBrush"
-                     Color="#FEE2E2"/>
+        <Setter Property="Template">
 
-    <SolidColorBrush x:Key="ProcessingBackgroundBrush"
-                     Color="#EDE9FE"/>
+            <Setter.Value>
 
-    <SolidColorBrush x:Key="InactiveBackgroundBrush"
-                     Color="#F1F5F9"/>
+                <ControlTemplate TargetType="CheckBox">
+
+                    <Grid Width="24"
+                          Height="24"
+                          Background="Transparent">
+
+                        <!-- Checkbox çerçevesi -->
+
+                        <Border x:Name="CheckBorder"
+                                Width="18"
+                                Height="18"
+                                Background="White"
+                                BorderBrush="#A1A1AA"
+                                BorderThickness="1.5"
+                                CornerRadius="4">
+
+                            <!-- Beyaz tik simgesi -->
+
+                            <Path x:Name="CheckMark"
+                                  Data="M 2,7 L 6,11 L 13,3"
+                                  Stroke="White"
+                                  StrokeThickness="2"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Visibility="Collapsed"/>
+
+                        </Border>
+
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+
+                        <!-- Fare üzerine geldiğinde -->
+
+                        <Trigger Property="IsMouseOver"
+                                 Value="True">
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="BorderBrush"
+                                    Value="{StaticResource PrimaryBrush}"/>
+
+                        </Trigger>
+
+                        <!-- Dosya seçildiğinde -->
+
+                        <Trigger Property="IsChecked"
+                                 Value="True">
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="Background"
+                                    Value="{StaticResource PrimaryBrush}"/>
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="BorderBrush"
+                                    Value="{StaticResource PrimaryBrush}"/>
+
+                            <Setter TargetName="CheckMark"
+                                    Property="Visibility"
+                                    Value="Visible"/>
+
+                        </Trigger>
+
+                        <!-- Seçili kutunun üzerine gelindiğinde -->
+
+                        <MultiTrigger>
+
+                            <MultiTrigger.Conditions>
+
+                                <Condition Property="IsChecked"
+                                           Value="True"/>
+
+                                <Condition Property="IsMouseOver"
+                                           Value="True"/>
+
+                            </MultiTrigger.Conditions>
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="Background"
+                                    Value="{StaticResource PrimaryHoverBrush}"/>
+
+                        </MultiTrigger>
+
+                        <!-- Klavye ile odaklanıldığında -->
+
+                        <Trigger Property="IsKeyboardFocused"
+                                 Value="True">
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="BorderBrush"
+                                    Value="{StaticResource TextPrimaryBrush}"/>
+
+                        </Trigger>
+
+                        <!-- Seçilemeyen dosyalar -->
+
+                        <Trigger Property="IsEnabled"
+                                 Value="False">
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="Background"
+                                    Value="{StaticResource DisabledBrush}"/>
+
+                            <Setter TargetName="CheckBorder"
+                                    Property="BorderBrush"
+                                    Value="#D4D4D8"/>
+
+                            <Setter TargetName="CheckMark"
+                                    Property="Stroke"
+                                    Value="{StaticResource DisabledTextBrush}"/>
+
+                            <Setter Property="Cursor"
+                                    Value="Arrow"/>
+
+                        </Trigger>
+
+                    </ControlTemplate.Triggers>
+
+                </ControlTemplate>
+
+            </Setter.Value>
+
+        </Setter>
+
+    </Style>
 
     <!-- ================================ -->
     <!-- DOSYA DURUM ETİKETLERİ           -->
