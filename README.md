@@ -43,6 +43,16 @@ Windows x64 için [ZIP paketini indir](https://github.com/Burak-Ozyurt/FileNest/
 
 > **Düzenle** dosyaların konumunu değiştirir. **Tara** ile dosyaları taşımadan önizleme yapabilirsin.
 
+
+> [!NOTE]
+> **Windows SmartScreen Bilgilendirmesi**
+>
+> FileNest henüz dijital kod imzalama sertifikasına sahip olmadığından ilk çalıştırmada Windows SmartScreen uyarısıyla karşılaşabilirsiniz.
+>
+> Uygulamayı yalnızca resmi GitHub Releases sayfasından indirmeniz önerilir. Kaynak kodun tamamı incelemeye açıktır.
+>
+> Herhangi bir tehdit algılanması durumunda uygulamayı çalıştırmadan önce GitHub Issues üzerinden bildirebilirsiniz. 
+
 ## Düzenleme modları
 
 **Seçilen klasör içerisinde düzenle** seçeneği, dosyaları aynı klasörün altında tutar. **Windows'un kişisel klasörlerine düzenle** seçeneği ise Windows hesabında tanımlı Belgeler, Resimler, Müzik, Videolar ve İndirilenler konumlarını kullanır.
