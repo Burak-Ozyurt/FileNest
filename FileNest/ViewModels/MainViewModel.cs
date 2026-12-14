@@ -15,7 +15,7 @@ public class MainViewModel : INotifyPropertyChanged
 {
     private readonly FileScannerService _scanner = new();
     private readonly FileMoveService _moveService = new();
-    private readonly OperationLogService _logService = new();
+    private readonly OperationLogService _logService;
     private readonly UndoService _undoService = new();
     private readonly DestinationService _destinationService = new();
 
@@ -23,6 +23,19 @@ public class MainViewModel : INotifyPropertyChanged
     private bool _isBusy;
     private int _progressValue;
     private bool _isUpdatingSelection;
+
+    // Uygulama çalışırken varsayılan işlem kayıt servisini kullanır.
+    public MainViewModel()
+        : this(new OperationLogService())
+    {
+    }
+
+    // Testlerde bağımsız bir kayıt klasörü kullanılmasını sağlar.
+    public MainViewModel(OperationLogService logService)
+    {
+        _logService = logService
+            ?? throw new ArgumentNullException(nameof(logService));
+    }
 
     public string? SelectedFolderPath
     {
@@ -394,6 +407,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     // Seçili dosyaları belirlenen hedef klasörlere taşır.
+    // Seçili dosyaları belirlenen hedef klasörlere taşır.
     public async Task OrganizeAsync()
     {
         if (!CanOrganize) return;
@@ -430,27 +444,31 @@ public class MainViewModel : INotifyPropertyChanged
 
                 try
                 {
-                    string actualTargetPath = await Task.Run(
-                        () => _moveService.MoveFile(
+                    // Taşıma sonucunu ve oluşturulan klasörleri al.
+                    var moveResult = await Task.Run(
+                        () => _moveService.MoveFileWithDetails(
                             file,
                             SelectedMode));
 
                     movedCount++;
 
-                    file.MarkAsMoved(actualTargetPath);
+                    file.MarkAsMoved(moveResult.DestinationPath);
 
-                    // İsim çakışması çözüldükten sonraki gerçek yolu kaydet.
+                    // Gerçek hedef yolunu ve oluşturulan klasörleri
+                    // geri alma işleminde kullanılmak üzere kaydet.
                     var record = new FileOperationRecord
                     {
                         SessionId = sessionId,
                         OrganizationMode = SelectedMode,
                         OriginalPath = file.SourcePath,
-                        NewPath = actualTargetPath,
+                        NewPath = moveResult.DestinationPath,
+                        CreatedDirectories = moveResult.CreatedDirectories,
                         OperationTime = DateTimeOffset.Now,
                         Status = FileOperationStatus.Moved,
                         UndoTime = null
                     };
 
+                    // Her başarılı taşıma için yalnızca bir kayıt oluştur.
                     records.Add(record);
 
                     // Her başarılı taşımadan sonra JSON kaydını güncelle.
@@ -692,10 +710,35 @@ public class MainViewModel : INotifyPropertyChanged
                     (i + 1) * 100 / recordsToUndo.Count;
             }
 
+            int deletedDirectoryCount = 0;
+
+            // Bütün dosyalar başarıyla geri alındıysa
+            // bu oturumun oluşturduğu boş klasörleri temizle.
+            if (undoneCount > 0 &&
+                skippedCount == 0 &&
+                failedCount == 0)
+            {
+                var sessionRecords = records
+                    .Where(record =>
+                        record.SessionId == lastSessionId)
+                    .ToList();
+
+                deletedDirectoryCount = await Task.Run(() =>
+                    _undoService.CleanupCreatedDirectories(
+                        sessionRecords,
+                        selectedFolder));
+            }
+
             Status =
                 $"{undoneCount} dosya geri alındı, " +
                 $"{skippedCount} dosya atlandı, " +
                 $"{failedCount} dosya geri alınamadı.";
+
+            if (deletedDirectoryCount > 0)
+            {
+                Status +=
+                    $" {deletedDirectoryCount} boş klasör temizlendi.";
+            }
 
             if (errors.Count > 0)
             {

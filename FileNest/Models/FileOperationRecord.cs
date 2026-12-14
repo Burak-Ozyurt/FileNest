@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace FileNest.Models;
 
@@ -23,6 +24,14 @@ public class FileOperationRecord
 
     // İsim çakışması çözüldükten sonraki gerçek hedef yolu.
     public required string NewPath { get; init; }
+
+    // Yalnızca bu taşıma sırasında FileNest tarafından
+    // oluşturulan klasörlerin bilgilerini saklar.
+    public IReadOnlyList<CreatedDirectoryRecord> CreatedDirectories
+    {
+        get;
+        init;
+    } = Array.Empty<CreatedDirectoryRecord>();
 
     public required DateTimeOffset OperationTime { get; init; }
 

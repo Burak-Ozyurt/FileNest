@@ -291,6 +291,78 @@ public class FileMoveServiceTests : IDisposable
         Assert.False(File.Exists(file.TargetPath));
     }
 
+    // FileNest tarafından oluşturulan yeni klasörler
+    // taşıma sonucunda kaydedilmelidir.
+    [Fact]
+    public void MoveFileWithDetails_NewFolders_RecordsCreatedDirectories()
+    {
+        var file = CreateTestFile("rapor.pdf");
+
+        var result = _service.MoveFileWithDetails(
+            file,
+            OrganizationMode.SelectedFolder);
+
+        string documentsFolder = Path.Combine(
+            _testFolder,
+            "Belgeler");
+
+        string pdfFolder = Path.Combine(
+            documentsFolder,
+            "PDF");
+
+        Assert.Equal(2, result.CreatedDirectories.Count);
+
+        Assert.Contains(
+            result.CreatedDirectories,
+            directory => directory.DirectoryPath == documentsFolder);
+
+        Assert.Contains(
+            result.CreatedDirectories,
+            directory => directory.DirectoryPath == pdfFolder);
+
+        Assert.All(result.CreatedDirectories, directory =>
+        {
+            Assert.NotEqual(0UL, directory.FileId);
+
+            Assert.True(directory.CreationTimeUtcTicks > 0);
+        });
+
+        Assert.True(File.Exists(result.DestinationPath));
+    }
+
+    // Önceden mevcut klasörler oluşturulan klasörler
+    // listesine eklenmemelidir.
+    [Fact]
+    public void MoveFileWithDetails_ExistingParent_RecordsOnlyNewFolder()
+    {
+        string documentsFolder = Path.Combine(
+            _testFolder,
+            "Belgeler");
+
+        Directory.CreateDirectory(documentsFolder);
+
+        var file = CreateTestFile("rapor.pdf");
+
+        var result = _service.MoveFileWithDetails(
+            file,
+            OrganizationMode.SelectedFolder);
+
+        var createdFolder = Assert.Single(
+            result.CreatedDirectories);
+
+        string expectedFolder = Path.Combine(
+            documentsFolder,
+            "PDF");
+
+        Assert.Equal(
+            expectedFolder,
+            createdFolder.DirectoryPath);
+
+        Assert.True(Directory.Exists(documentsFolder));
+
+        Assert.True(File.Exists(result.DestinationPath));
+    }
+
     // Test tamamlandığında geçici dosyaları temizler.
     public void Dispose()
     {

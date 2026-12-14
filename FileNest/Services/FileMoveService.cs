@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using FileNest.Models;
 
 namespace FileNest.Services;
@@ -9,7 +11,22 @@ public class FileMoveService
 {
     private readonly DestinationService _destinationService = new();
 
+    private readonly DirectoryIdentityService
+        _directoryIdentityService = new();
+
+    private const int ErrorAlreadyExists = 183;
+
+    // Yalnızca hedef yoluna ihtiyaç duyan çağrılar için
+    // mevcut metodu koru.
     public string MoveFile(
+        FilePreviewItem file,
+        OrganizationMode mode)
+    {
+        return MoveFileWithDetails(file, mode).DestinationPath;
+    }
+
+    // Dosyayı taşır ve oluşturulan klasörleri döndürür.
+    public FileMoveResult MoveFileWithDetails(
         FilePreviewItem file,
         OrganizationMode mode)
     {
@@ -63,8 +80,18 @@ public class FileMoveService
                 "Dosya zaten hedef konumda.");
         }
 
-        // Hedef klasör yalnızca taşıma sırasında oluşturulur.
-        CreateTargetFolder(destinationFolder);
+        // Yalnızca FileNest tarafından oluşturulabilecek
+        // alt klasörlerin sınırını belirle.
+        string protectedRoot = GetProtectedRoot(
+            sourceFolder,
+            destinationFolder,
+            file.Name,
+            mode);
+
+        // Oluşturulan klasörlerin kimlik bilgilerini kaydet.
+        var createdDirectories = CreateTargetFolder(
+            destinationFolder,
+            protectedRoot);
 
         string fileName =
             Path.GetFileNameWithoutExtension(file.Name);
@@ -84,7 +111,7 @@ public class FileMoveService
                 destinationFolder,
                 newFileName);
 
-            // Aynı isimde bir dosya veya klasör varsa yeni isim dene.
+            // Aynı isimde dosya veya klasör varsa yeni isim dene.
             if (File.Exists(destinationPath) ||
                 Directory.Exists(destinationPath))
             {
@@ -100,8 +127,9 @@ public class FileMoveService
                     destinationPath,
                     overwrite: false);
 
-                // Gerçek hedefin tam yolunu döndür.
-                return destinationPath;
+                return new FileMoveResult(
+                    destinationPath,
+                    createdDirectories);
             }
             catch (IOException ex) when (
                 (ex.HResult & 0xFFFF) is 80 or 183)
@@ -112,38 +140,160 @@ public class FileMoveService
         }
     }
 
-    private static void CreateTargetFolder(
-        string destinationFolder)
+    // Kaynak klasörü ve Windows kişisel ana klasörlerini
+    // oluşturulacak klasörlerin dışında tutar.
+    private static string GetProtectedRoot(
+        string sourceFolder,
+        string destinationFolder,
+        string fileName,
+        OrganizationMode mode)
     {
+        if (mode == OrganizationMode.SelectedFolder)
+        {
+            return Path.TrimEndingDirectorySeparator(
+                Path.GetFullPath(sourceFolder));
+        }
+
+        var (category, _) =
+            FileCategoryService.Classify(fileName);
+
+        // Bu kategoriler doğrudan Windows kişisel klasörlerine gider.
+        if (category is "Görseller" or "Videolar" or "Sesler")
+        {
+            return Path.TrimEndingDirectorySeparator(
+                destinationFolder);
+        }
+
+        // Belgeler ve İndirilenler içerisindeki kategori
+        // klasörlerinin bir üst dizini korunur.
+        return Path.GetDirectoryName(destinationFolder)
+            ?? throw new IOException(
+                "Korunacak ana klasör belirlenemedi.");
+    }
+
+    private IReadOnlyList<CreatedDirectoryRecord> CreateTargetFolder(
+        string destinationFolder,
+        string protectedRoot)
+    {
+        var createdDirectories =
+            new List<CreatedDirectoryRecord>();
+
         var folders = new Stack<DirectoryInfo>();
+
+        var root = new DirectoryInfo(protectedRoot);
+
+        // Ana klasör eksikse uygulama tarafından yeniden oluşturma.
+        if (!root.Exists)
+        {
+            throw new DirectoryNotFoundException(
+                "Hedef ana klasör bulunamadı.");
+        }
 
         DirectoryInfo? currentFolder =
             new DirectoryInfo(destinationFolder);
 
-        // Klasörleri kökten hedefe doğru kontrol etmek için sırala.
-        while (currentFolder is not null)
+        // Hedeften başlayarak korunacak ana klasöre kadar ilerle.
+        while (currentFolder is not null &&
+               !string.Equals(
+                   Path.TrimEndingDirectorySeparator(
+                       currentFolder.FullName),
+                   Path.TrimEndingDirectorySeparator(
+                       root.FullName),
+                   StringComparison.OrdinalIgnoreCase))
         {
             folders.Push(currentFolder);
+
             currentFolder = currentFolder.Parent;
         }
 
+        if (currentFolder is null)
+        {
+            throw new IOException(
+                "Hedef klasör izin verilen konumun dışında.");
+        }
+
+        // Ana klasörü ve üst dizinlerini bağlantılara karşı kontrol et.
+        DirectoryInfo? ancestor = root;
+
+        while (ancestor is not null)
+        {
+            FileAttributes attributes =
+                File.GetAttributes(ancestor.FullName);
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new IOException(
+                    "Hedef konum bir dosya sistemi bağlantısı içeriyor.");
+            }
+
+            ancestor = ancestor.Parent;
+        }
+
+        // Alt klasörleri dıştan içe doğru oluştur.
         while (folders.Count > 0)
         {
             DirectoryInfo folder = folders.Pop();
 
+            bool created = false;
+
             if (!folder.Exists)
             {
-                folder.Create();
-                folder.Refresh();
+                created = CreateDirectoryW(
+                    folder.FullName,
+                    IntPtr.Zero);
+
+                if (!created)
+                {
+                    int errorCode = Marshal.GetLastWin32Error();
+
+                    // Başka bir işlem klasörü oluşturmuş olabilir.
+                    if (errorCode != ErrorAlreadyExists)
+                    {
+                        throw new IOException(
+                            $"Hedef klasör oluşturulamadı. " +
+                            new Win32Exception(errorCode).Message);
+                    }
+                }
             }
 
-            // Bağlantılı klasörlerin farklı konumlara
-            // yönlendirmesini engelle.
+            folder.Refresh();
+
+            if (!folder.Exists)
+            {
+                throw new IOException(
+                    "Hedef klasör oluşturulamadı.");
+            }
+
+            // Bağlantılı klasörler üzerinden işlem yapma.
             if ((folder.Attributes & FileAttributes.ReparsePoint) != 0)
             {
                 throw new IOException(
                     "Hedef konum bir dosya sistemi bağlantısı içeriyor.");
             }
+
+            // Önceden mevcut klasörleri işlem kaydına ekleme.
+            if (!created) continue;
+
+            var identity = _directoryIdentityService.TryRead(
+                folder.FullName);
+
+            // Kimliği okunamayan klasör otomatik temizlenmeyecek.
+            if (identity is not null)
+            {
+                createdDirectories.Add(identity);
+            }
         }
+
+        return createdDirectories.AsReadOnly();
     }
+
+    [DllImport(
+        "kernel32.dll",
+        CharSet = CharSet.Unicode,
+        SetLastError = true,
+        ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateDirectoryW(
+        string path,
+        IntPtr securityAttributes);
 }

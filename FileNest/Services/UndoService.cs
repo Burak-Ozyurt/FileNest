@@ -1,12 +1,15 @@
 ﻿using System;
 using System.IO;
 using FileNest.Models;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace FileNest.Services;
 
 public class UndoService
 {
     private readonly DestinationService _destinationService = new();
+    private readonly DirectoryIdentityService _directoryIdentityService = new();
 
     public void UndoFile(
         FileOperationRecord record,
@@ -60,6 +63,193 @@ public class UndoService
         // Başarılı geri alma sonrasında kayıt durumunu güncelle.
         record.Status = FileOperationStatus.Undone;
         record.UndoTime = DateTimeOffset.Now;
+    }
+
+    // Geri alma tamamlandıktan sonra yalnızca FileNest tarafından
+    // oluşturulmuş ve boş kalmış klasörleri temizler.
+    public int CleanupCreatedDirectories(
+        IReadOnlyList<FileOperationRecord> records,
+        string confirmedFolder)
+    {
+        if (records.Count == 0 ||
+            string.IsNullOrWhiteSpace(confirmedFolder) ||
+            !Path.IsPathFullyQualified(confirmedFolder))
+        {
+            return 0;
+        }
+
+        var candidates =
+            new Dictionary<string, CreatedDirectoryRecord>(
+                StringComparer.OrdinalIgnoreCase);
+
+        string rootFolder = Path.TrimEndingDirectorySeparator(
+            Path.GetFullPath(confirmedFolder));
+
+        Guid sessionId = records[0].SessionId;
+
+        // Eksik geri alma veya farklı oturumlarda temizlik yapma.
+        if (sessionId == Guid.Empty ||
+            records.Any(record =>
+                record.SessionId != sessionId ||
+                record.Status != FileOperationStatus.Undone ||
+                record.UndoTime is null))
+        {
+            return 0;
+        }
+
+        foreach (var record in records)
+        {
+            try
+            {
+                // JSON içerisindeki dosya yollarını tekrar doğrula.
+                ValidatePaths(record, rootFolder);
+
+                if (record.CreatedDirectories is null)
+                {
+                    continue;
+                }
+
+                string? destinationFolder = Path.GetDirectoryName(
+                    Path.GetFullPath(record.NewPath));
+
+                if (destinationFolder is null)
+                {
+                    continue;
+                }
+
+                string originalName = Path.GetFileName(
+                    record.OriginalPath);
+
+                var (category, _) =
+                    FileCategoryService.Classify(originalName);
+
+                string protectedRoot;
+
+                if (record.OrganizationMode ==
+                    OrganizationMode.SelectedFolder)
+                {
+                    protectedRoot = rootFolder;
+                }
+                else
+                {
+                    // Windows kişisel ana klasörlerini koru.
+                    if (category is "Görseller" or "Videolar" or "Sesler")
+                    {
+                        continue;
+                    }
+
+                    string? parentFolder =
+                        Path.GetDirectoryName(destinationFolder);
+
+                    if (parentFolder is null)
+                    {
+                        continue;
+                    }
+
+                    protectedRoot = parentFolder;
+                }
+
+                var allowedFolders = new HashSet<string>(
+                    StringComparer.OrdinalIgnoreCase);
+
+                DirectoryInfo? current =
+                    new DirectoryInfo(destinationFolder);
+
+                // Yalnızca beklenen kategori klasörlerini kabul et.
+                while (current is not null &&
+                       !string.Equals(
+                           Path.TrimEndingDirectorySeparator(
+                               current.FullName),
+                           protectedRoot,
+                           StringComparison.OrdinalIgnoreCase))
+                {
+                    allowedFolders.Add(current.FullName);
+
+                    current = current.Parent;
+                }
+
+                if (current is null)
+                {
+                    continue;
+                }
+
+                foreach (var directory in record.CreatedDirectories)
+                {
+                    if (directory is null ||
+                        string.IsNullOrWhiteSpace(
+                            directory.DirectoryPath) ||
+                        !Path.IsPathFullyQualified(
+                            directory.DirectoryPath))
+                    {
+                        continue;
+                    }
+
+                    string path = Path.TrimEndingDirectorySeparator(
+                        Path.GetFullPath(directory.DirectoryPath));
+
+                    // JSON kaydındaki yol beklenen kategoriye ait olmalı.
+                    if (!allowedFolders.Contains(path))
+                    {
+                        continue;
+                    }
+
+                    // Kaynak klasörü her durumda koru.
+                    if (string.Equals(
+                            path,
+                            rootFolder,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    // Aynı klasörü birden fazla kez işleme.
+                    candidates.TryAdd(
+                        path,
+                        directory with { DirectoryPath = path });
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or
+                    UnauthorizedAccessException or
+                    InvalidDataException or
+                    InvalidOperationException or
+                    ArgumentException or
+                    NotSupportedException)
+            {
+                // Geçersiz kayıtlar varsa temizlikten vazgeç.
+                return 0;
+            }
+        }
+
+        int deletedCount = 0;
+
+        // Önce en içteki klasörleri temizle.
+        foreach (var directory in candidates.Values
+                     .OrderByDescending(
+                         item => item.DirectoryPath.Length))
+        {
+            try
+            {
+                // Üst klasörlerde bağlantı bulunmadığını tekrar kontrol et.
+                ValidateDirectory(directory.DirectoryPath);
+
+                if (_directoryIdentityService
+                    .TryDeleteEmptyDirectory(directory))
+                {
+                    deletedCount++;
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or
+                    UnauthorizedAccessException or
+                    ArgumentException or
+                    NotSupportedException)
+            {
+                // Silinemeyen klasörü koruyarak devam et.
+            }
+        }
+
+        return deletedCount;
     }
 
     private void ValidatePaths(
