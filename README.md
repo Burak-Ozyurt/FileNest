@@ -14,6 +14,8 @@
   <img alt="WPF ve XAML" src="https://img.shields.io/badge/WPF-XAML-BE123C">
   <img alt="MVVM" src="https://img.shields.io/badge/MVVM-27272A">
   <img alt="xUnit" src="https://img.shields.io/badge/test-xUnit-166534">
+  <a href="LICENSE"><img alt="MIT lisansı" src="https://img.shields.io/badge/Lisans-MIT-BE123C"></a>
+  <a href="https://github.com/Burak-Ozyurt/FileNest/actions/workflows/ci.yml"><img alt="Windows derleme ve test durumu" src="https://github.com/Burak-Ozyurt/FileNest/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
 FileNest, bir klasördeki dosyaları uzantılarına göre gruplandırır. Taşımadan önce her dosyanın nereye gideceğini görebilir, yerinde kalmasını istediklerinin işaretini kaldırabilir ve son düzenlemeyi geri alabilirsin.
@@ -128,6 +130,12 @@ dotnet test .\FileNest.slnx --configuration Release --no-build
 ```
 
 Son yerel Release doğrulamasında **135 testin tamamı geçti**. Testler arasında ad çakışmaları, geri alma, boş klasörlerin korunması ve taşınan her dosya için tek işlem kaydı oluşturulması bulunur.
+
+[GitHub Actions](https://github.com/Burak-Ozyurt/FileNest/actions/workflows/ci.yml), her push işleminde ve `main` dalına açılan pull request’lerde Windows üzerinde Release derlemesini ve testleri çalıştırır.
+
+## Lisans
+
+FileNest, [MIT Lisansı](LICENSE) ile sunulmaktadır. © 2026 Burak Özyurt.
 
 ---
 
