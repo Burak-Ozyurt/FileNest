@@ -18,6 +18,14 @@
   <a href="https://github.com/Burak-Ozyurt/FileNest/actions/workflows/ci.yml"><img alt="Windows derleme ve test durumu" src="https://github.com/Burak-Ozyurt/FileNest/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/Burak-Ozyurt/FileNest/releases/download/v1.0.0/FileNest-v1.0.0-win-x64.zip"><img src="https://img.shields.io/badge/Windows%20x64%20i%C3%A7in%20indir-v1.0.0-BE123C?style=for-the-badge&labelColor=27272A" alt="Windows x64 için FileNest v1.0.0 ZIP paketini indir"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Burak-Ozyurt/FileNest/releases/tag/v1.0.0">Sürüm notları</a> · <a href="https://github.com/Burak-Ozyurt/FileNest/issues">Geri bildirim</a>
+</p>
+
 FileNest, bir klasördeki dosyaları uzantılarına göre gruplandırır. Taşımadan önce her dosyanın nereye gideceğini görebilir, yerinde kalmasını istediklerinin işaretini kaldırabilir ve son düzenlemeyi geri alabilirsin.
 
 ![Yedi dosyanın kategorileri, boyutları ve hedef konumlarıyla birlikte önizlemesi](docs/images/preview.png)
@@ -26,7 +34,9 @@ FileNest, bir klasördeki dosyaları uzantılarına göre gruplandırır. Taşı
 
 ## İlk kullanım
 
-1. **Klasör Seç** ile düzenlemek istediğin klasörü aç. İlk denemede birkaç dosyanın kopyasını içeren bir klasör kullan.
+Windows x64 için [ZIP paketini indir](https://github.com/Burak-Ozyurt/FileNest/releases/download/v1.0.0/FileNest-v1.0.0-win-x64.zip), **Tümünü Ayıkla** seçeneğini kullan ve çıkarılan klasördeki `FileNest.exe` dosyasını aç. Ayrıca .NET kurman gerekmez.
+
+1. **Klasör Seç** ile düzenlemek istediğin klasörü aç. İlk deneme için paketteki 11 dosyayı içeren **Örnek Dosyalar** klasörünü seç.
 2. Düzenleme konumunu seç ve **Tara** düğmesine bas. FileNest yalnızca seçilen klasörün doğrudan içindeki dosyaları tarar. Alt klasörleri, gizli dosyaları ve sistem dosyalarını atlar.
 3. **Hedef konum** sütununu kontrol et. **Seçimi Temizle** ile seçimi sıfırlayabilir veya **Tümünü Seç** ile uygun dosyaların tamamını işaretleyebilirsin. Alt bölüm seçilen dosyaların sayısını ve toplam boyutunu gösterir.
 4. **Düzenle** düğmesine bas. FileNest seçilen dosyaları taşır ve işlem sonunda taşınan, atlanan ve taşınamayan dosya sayılarını gösterir.
